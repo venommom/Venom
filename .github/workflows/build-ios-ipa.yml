@@ -1,0 +1,61 @@
+name: Build Venom iOS IPA
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare AppIcon from Logo.png
+        run: |
+          sips -z 1024 1024 Logo.png --out ios/Venom/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build Unsigned Release App
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project Venom.xcodeproj \
+            -scheme Venom \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package Venom.ipa
+        run: |
+          mkdir -p out/Payload
+          cp -R ios/build/Build/Products/Release-iphoneos/Venom.app out/Payload/
+          cd out
+          zip -r -y ../Venom-2.1.56.ipa Payload
+          ls -lh ../Venom-2.1.56.ipa
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Venom-iOS-IPA
+          path: Venom-2.1.56.ipa
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v2.1.56
+          name: Venom iOS v2.1.56
+          files: Venom-2.1.56.ipa
