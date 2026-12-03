@@ -1,0 +1,24 @@
+name: Venom
+options:
+  bundleIdPrefix: mom.venom
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  Venom:
+    type: application
+    platform: iOS
+    sources:
+      - path: Venom
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: mom.venom.music
+        PRODUCT_NAME: Venom
+        MARKETING_VERSION: "2.1.56"
+        CURRENT_PROJECT_VERSION: "56"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Venom/Info.plist
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
