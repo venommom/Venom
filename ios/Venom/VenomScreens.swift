@@ -299,7 +299,7 @@ struct HomeTabView: View {
 
                     VStack(alignment: .leading, spacing: 5) {
                         Text(greetingTitle)
-                            .font(.system(size: 31, weight: .bold))
+                            .font(AType.displayLarge)
                             .tracking(-0.5)
                             .foregroundColor(.white)
                             .shadow(color: library.theme.color.opacity(0.35), radius: 14, y: 2)
@@ -821,8 +821,8 @@ struct ExploreTabView: View {
                             .tracking(1.6)
                             .foregroundColor(.white.opacity(0.55))
                         Text("Explore")
-                            .font(.system(size: 38, weight: .regular))
-                            .tracking(-0.6)
+                            .font(AType.displayLarge)
+                            .tracking(-0.5)
                             .foregroundColor(.white)
                     }
                     Spacer()
@@ -1239,8 +1239,8 @@ struct LibraryTabView: View {
                             .tracking(1.6)
                             .foregroundColor(.white.opacity(0.55))
                         Text(holderName)
-                            .font(.system(size: 38, weight: .regular))
-                            .tracking(-0.6)
+                            .font(AType.displayLarge)
+                            .tracking(-0.5)
                             .foregroundColor(.white)
                     }
                     Spacer()
@@ -1328,61 +1328,9 @@ struct LibraryTabView: View {
                     .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.06), lineWidth: 0.7))
                     .padding(.horizontal, 18)
 
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                        quickTile(icon: "arrow.down.circle.fill", title: "Downloads", sub: "Downloaded songs", color: Color(red: 0.28, green: 0.44, blue: 0.88)) {
-                            activeSection = "downloads"
-                        }
-                        quickTile(icon: "heart.fill", title: "Liked songs", sub: "Your favorite tracks", color: Color(red: 0.18, green: 0.68, blue: 0.44)) {
-                            activeSection = "liked"
-                        }
-                        quickTile(icon: "folder.fill", title: "Local Music", sub: "Audio files on device", color: Color(red: 0.76, green: 0.50, blue: 0.22)) {
-                            activeSection = "local"
-                        }
-                        quickTile(icon: "person.2.fill", title: "Listen together", sub: "Share a code and play", color: Color(red: 0.72, green: 0.28, blue: 0.48)) {
-                            showParty = true
-                        }
-                    }
-                    .padding(.horizontal, 18)
                     }
 
-                    Button { showSpotify = true } label: {
-                        HStack(spacing: 12) {
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(Color(red: 0.42, green: 0.36, blue: 0.78).opacity(0.45))
-                                .frame(width: 42, height: 42)
-                                .overlay(Image(systemName: "waveform.circle.fill").font(.system(size: 20)).foregroundColor(.white))
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Import Spotify").font(.system(size: 15, weight: .bold)).foregroundColor(.white)
-                                Text("From a playlist link").font(.system(size: 12.5)).foregroundColor(.white.opacity(0.65))
-                            }
-                            Spacer()
-                        }
-                        .padding(14)
-                        .background(
-                            LinearGradient(
-                                colors: [Color(red: 0.24, green: 0.22, blue: 0.42).opacity(0.92), Color(red: 0.15, green: 0.14, blue: 0.26).opacity(0.95)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color(red: 0.52, green: 0.46, blue: 0.88).opacity(0.32), lineWidth: 0.8))
-                        .padding(.horizontal, 18)
-                    }
-
-                    importTile(
-                        icon: "music.note.list",
-                        title: "Import Apple Music",
-                        sub: "From a playlist link",
-                        colors: [Color(red: 0.86, green: 0.24, blue: 0.34), Color(red: 0.32, green: 0.08, blue: 0.14)]
-                    ) { showAppleImport = true }
-
-                    importTile(
-                        icon: "cart.fill",
-                        title: "Import Amazon Music",
-                        sub: "From a pasted song list",
-                        colors: [Color(red: 0.10, green: 0.44, blue: 0.86), Color(red: 0.04, green: 0.16, blue: 0.34)]
-                    ) { showAmazonImport = true }
+                    libraryLinksBlock
 
                     if library.session != nil {
                         collaborativeSection
@@ -1452,152 +1400,63 @@ struct LibraryTabView: View {
         .padding(.vertical, 48)
     }
 
-    private var collaborativeSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Collaborative Playlists")
-                    .font(.system(size: 20, weight: .bold))
-                    .foregroundColor(.white)
-                Text("Create playlists with friends and see who added every song")
-                    .font(.system(size: 13))
-                    .foregroundColor(VenomPalette.onSurfaceVariant)
-            }
-            .padding(.horizontal, 18)
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) {
-                    collabCard(icon: "person.2.fill", title: "New Collaborative", sub: "Sign in with Venom") { showAccount = true }
-                    collabCard(icon: "link", title: "Join via Invite", sub: "Paste an invite link or code") { showParty = true }
-                    collabCard(icon: "person.crop.circle.badge.checkmark", title: "Collab Account", sub: "Configure sync & account") { showAccount = true }
-                }
-                .padding(.horizontal, 18)
+    private var libraryLinksBlock: some View {
+        ALibraryLinks(
+            items: [
+                ALinkItem(id: "downloads", icon: "arrow.down.circle.fill", title: "Downloads", subtitle: "Downloaded songs", tint: .clear),
+                ALinkItem(id: "liked", icon: "heart.fill", title: "Liked songs", subtitle: "Your favorite tracks", tint: .clear),
+                ALinkItem(id: "local", icon: "folder.fill", title: "Local Music", subtitle: "Audio files on device", tint: .clear),
+                ALinkItem(id: "party", icon: "person.2.fill", title: "Listen together", subtitle: "Share a code and play", tint: .clear)
+            ],
+            fullWidth: ALinkItem(id: "spotify", icon: "waveform", title: "Import Spotify", subtitle: "From a playlist link", tint: .clear)
+        ) { item in
+            switch item.id {
+            case "downloads": activeSection = "downloads"
+            case "liked": activeSection = "liked"
+            case "local": activeSection = "local"
+            case "party": showParty = true
+            default: showSpotify = true
             }
         }
+        .padding(.top, 6)
+        .padding(.bottom, 16)
     }
 
-    private func collabCard(icon: String, title: String, sub: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 7) {
-                ZStack(alignment: .bottomTrailing) {
-                    Image(systemName: icon)
-                        .font(.system(size: 62, weight: .bold))
-                        .foregroundColor(.white.opacity(0.08))
-                        .offset(x: 10, y: 12)
-                    VStack(alignment: .leading) {
-                        Circle()
-                            .fill(Color.white.opacity(0.10))
-                            .frame(width: 40, height: 40)
-                            .overlay(Image(systemName: icon).font(.system(size: 17, weight: .semibold)).foregroundColor(Color(red: 0.90, green: 0.85, blue: 0.72)))
-                        Spacer()
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                    .padding(14)
-                }
-                .frame(width: 142, height: 142)
-                .background(Color(red: 0.10, green: 0.11, blue: 0.13))
-                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.white.opacity(0.06), lineWidth: 0.7))
-
-                Text(title).font(.system(size: 14, weight: .semibold)).foregroundColor(.white).lineLimit(1)
-                Text(sub).font(.system(size: 12)).foregroundColor(VenomPalette.onSurfaceVariant).lineLimit(1)
+    private var collaborativeSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ASectionHeader(
+                title: "Collaborative Playlists",
+                subtitle: "Create playlists with friends and see who added every song"
+            )
+            AShelfScroll {
+                AActionCard(icon: "person.2.fill", label: "New Collaborative", subtitle: "Sign in with Venom", accent: library.theme.color) { showAccount = true }
+                AActionCard(icon: "link", label: "Join via Invite", subtitle: "Paste an invite link or code", accent: library.theme.color) { showParty = true }
+                AActionCard(icon: "person.crop.circle.badge.checkmark", label: "Collab Account", subtitle: "Configure sync & account", accent: library.theme.color) { showAccount = true }
             }
-            .frame(width: 142, alignment: .leading)
+            .padding(.bottom, 26)
         }
     }
 
     private var playlistsSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Playlists")
-                .font(.system(size: 20, weight: .bold))
-                .foregroundColor(.white)
-                .padding(.horizontal, 18)
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) {
-                    Button { showNewPlaylist = true } label: {
-                        VStack(alignment: .leading, spacing: 6) {
-                            ZStack(alignment: .topLeading) {
-                                Color(red: 0.10, green: 0.11, blue: 0.13)
-                                Circle()
-                                    .fill(Color.white.opacity(0.10))
-                                    .frame(width: 40, height: 40)
-                                    .overlay(Image(systemName: "plus").font(.system(size: 18, weight: .semibold)).foregroundColor(.white.opacity(0.85)))
-                                    .padding(14)
-                            }
-                            .frame(width: 138, height: 138)
-                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.white.opacity(0.06), lineWidth: 0.7))
-                            Text("New playlist").font(.system(size: 14, weight: .semibold)).foregroundColor(.white)
-                            Text("Create custom").font(.system(size: 12)).foregroundColor(VenomPalette.onSurfaceVariant)
-                        }
-                        .frame(width: 138, alignment: .leading)
-                    }
-
-                    Button { showSpotify = true } label: {
-                        VStack(alignment: .leading, spacing: 6) {
-                            ZStack(alignment: .topLeading) {
-                                LinearGradient(colors: [Color(red: 0.10, green: 0.24, blue: 0.16), Color(red: 0.08, green: 0.11, blue: 0.12)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                                Circle()
-                                    .fill(Color.white.opacity(0.12))
-                                    .frame(width: 40, height: 40)
-                                    .overlay(Image(systemName: "waveform.circle.fill").font(.system(size: 20)).foregroundColor(.white))
-                                    .padding(14)
-                            }
-                            .frame(width: 138, height: 138)
-                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.white.opacity(0.06), lineWidth: 0.7))
-                            Text("Import Spotify").font(.system(size: 14, weight: .semibold)).foregroundColor(.white)
-                            Text("From link").font(.system(size: 12)).foregroundColor(VenomPalette.onSurfaceVariant)
-                        }
-                        .frame(width: 138, alignment: .leading)
-                    }
-
-                    ForEach(library.playlists) { pl in
-                        Button {
-                            if let first = pl.tracks.first { audio.play(track: first, inQueue: pl.tracks) }
-                        } label: {
-                            VStack(alignment: .leading, spacing: 6) {
-                                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                    .fill(LinearGradient(colors: [library.theme.color.opacity(0.42), Color(red: 0.10, green: 0.11, blue: 0.13)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                                    .frame(width: 138, height: 138)
-                                    .overlay(Image(systemName: "music.note.list").font(.system(size: 30)).foregroundColor(.white))
-                                Text(pl.name).font(.system(size: 14, weight: .semibold)).foregroundColor(.white).lineLimit(1)
-                                Text("\(pl.tracks.count) tracks").font(.system(size: 12)).foregroundColor(VenomPalette.onSurfaceVariant)
-                            }
-                            .frame(width: 138, alignment: .leading)
-                        }
+        VStack(alignment: .leading, spacing: 0) {
+            ASectionHeader(title: "Playlists")
+            AShelfScroll {
+                AActionCard(icon: "plus", label: "New playlist", subtitle: "Saved to YouTube Music", accent: library.theme.color) { showNewPlaylist = true }
+                AActionCard(icon: "waveform", label: "Import Spotify", subtitle: "From a playlist link", accent: Color(red: 0.11, green: 0.73, blue: 0.33)) { showSpotify = true }
+                AActionCard(icon: "music.note", label: "Import Apple Music", subtitle: "From a playlist link", accent: Color(red: 0.98, green: 0.18, blue: 0.28)) { showAppleImport = true }
+                AActionCard(icon: "text.badge.plus", label: "Import Amazon Music", subtitle: "From a pasted song list", accent: Color(red: 0.15, green: 0.78, blue: 0.87)) { showAmazonImport = true }
+                ForEach(library.playlists) { pl in
+                    AShelfCard(
+                        title: pl.name,
+                        subtitle: "\(pl.tracks.count) tracks",
+                        thumb: pl.tracks.first?.coverURL
+                    ) {
+                        if let first = pl.tracks.first { audio.play(track: first, inQueue: pl.tracks) }
                     }
                 }
-                .padding(.horizontal, 18)
             }
+            .padding(.bottom, 26)
         }
-    }
-
-    private func importTile(icon: String, title: String, sub: String, colors: [Color], action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Color.white.opacity(0.16))
-                    .frame(width: 42, height: 42)
-                    .overlay(Image(systemName: icon).font(.system(size: 19, weight: .semibold)).foregroundColor(.white))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.system(size: 15, weight: .bold)).foregroundColor(.white)
-                    Text(sub).font(.system(size: 12.5)).foregroundColor(.white.opacity(0.7))
-                }
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.55))
-            }
-            .padding(14)
-            .background(
-                LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
-            )
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.white.opacity(0.10), lineWidth: 0.8))
-            .padding(.horizontal, 18)
-        }
-        .buttonStyle(PressScaleButtonStyle())
     }
 
     private func statCol(label: String, value: String) -> some View {
@@ -1607,7 +1466,7 @@ struct LibraryTabView: View {
         }
     }
 
-    private func quickTile(icon: String, title: String, sub: String, color: Color, action: @escaping () -> Void) -> some View {
+    private func unusedQuickTile(icon: String, title: String, sub: String, color: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 10) {
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
@@ -2009,8 +1868,7 @@ struct SearchTabView: View {
                 } else {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("What do you want to hear?")
-                            .font(.system(size: 26, weight: .bold))
-                            .tracking(-0.4)
+                            .font(AType.headlineMedium)
                             .foregroundColor(.white)
                         Text("Search millions of songs on YouTube Music.")
                             .font(.system(size: 15))
