@@ -751,6 +751,48 @@ struct LocalAudioPicker: UIViewControllerRepresentable {
     }
 }
 
+struct AnimatedVenomMarkView: View {
+    let style: VenomIconStyle
+    var size: CGFloat = 250
+    var startDelay: Double = 0.18
+
+    @State private var revealed = false
+    @State private var breath = false
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(
+                    RadialGradient(
+                        colors: [Color(red: 0.95, green: 0.18, blue: 0.25).opacity(0.34 * (revealed ? 1 : 0)), .clear],
+                        center: .center,
+                        startRadius: 0,
+                        endRadius: size * 0.62
+                    )
+                )
+                .frame(width: size, height: size)
+
+            Image("VenomLogo")
+                .resizable()
+                .scaledToFill()
+                .saturation(style == .monochrome ? 0 : 1)
+                .frame(width: size * 0.76, height: size * 0.76)
+                .clipShape(Circle())
+                .opacity(revealed ? 1 : 0)
+                .scaleEffect((revealed ? 1 : 0.86) * (breath ? 1.018 : 1))
+        }
+        .frame(width: size, height: size)
+        .onAppear {
+            withAnimation(.timingCurve(0.2, 0, 0, 1, duration: 0.72).delay(startDelay)) {
+                revealed = true
+            }
+            withAnimation(.easeInOut(duration: 2.1).repeatForever(autoreverses: true)) {
+                breath = true
+            }
+        }
+    }
+}
+
 struct VenomMarkView: View {
     let style: VenomIconStyle
     let themeColor: Color
@@ -1464,8 +1506,8 @@ struct OnboardingView: View {
                             withAnimation(.easeInOut(duration: 0.25)) { library.theme = item }
                         } label: {
                             Circle()
-                                .fill(LinearGradient(colors: [item.color, item.accent2], startPoint: .topLeading, endPoint: .bottomTrailing))
-                                .frame(width: 28, height: 28)
+                                .fill(LinearGradient(colors: [item.color, item.accent2, item.accent3], startPoint: .topLeading, endPoint: .bottomTrailing))
+                                .frame(width: 36, height: 36)
                                 .overlay(Circle().stroke(active ? Color.white : Color.clear, lineWidth: 2))
                         }
                         .buttonStyle(.plain)
@@ -1477,15 +1519,18 @@ struct OnboardingView: View {
                     }
                 } label: {
                     Image(systemName: "paintpalette.fill")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundColor(.white)
-                        .frame(width: 34, height: 34)
+                        .font(.system(size: 20, weight: .medium))
+                        .foregroundColor(.white.opacity(0.9))
+                        .frame(width: 36, height: 36)
                 }
                 .buttonStyle(.plain)
             }
-            .padding(.horizontal, showThemePicker ? 8 : 3)
-            .padding(.vertical, 3)
-            .liquidGlass(enabled: true, cornerRadius: 22, tint: library.theme.color)
+            .padding(.leading, showThemePicker ? 8 : 0)
+            .padding(.trailing, 4)
+            .padding(.vertical, 4)
+            .background(Color.white.opacity(0.10))
+            .clipShape(Capsule())
+            .overlay(Capsule().stroke(Color.white.opacity(0.16), lineWidth: 0.5))
         }
         .padding(.horizontal, 16)
         .padding(.top, 8)
@@ -1509,7 +1554,7 @@ struct OnboardingView: View {
                 Spacer()
                 HStack {
                     Spacer()
-                    VenomMarkView(style: library.iconStyle, themeColor: library.theme.color, size: 250)
+                    AnimatedVenomMarkView(style: library.iconStyle, size: 250)
                         .onboardingReveal(order: 0, rise: 24)
                     Spacer()
                 }
@@ -1695,6 +1740,101 @@ struct OnboardingView: View {
         withAnimation(.easeInOut(duration: 0.3)) {
             library.onboardingCompleted = true
         }
+    }
+}
+
+struct PasteImportSheet: View {
+    @EnvironmentObject var library: LibraryStore
+    @Environment(\.dismiss) private var dismiss
+
+    let title: String
+    let subtitle: String
+
+    @State private var text = ""
+    @State private var playlistName = ""
+    @State private var busy = false
+    @State private var done = 0
+    @State private var total = 0
+
+    private var lines: [String] {
+        text.split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(subtitle)
+                    .font(.system(size: 13.5))
+                    .foregroundColor(VenomPalette.onSurfaceVariant)
+
+                TextField("Playlist name", text: $playlistName)
+                    .padding(13)
+                    .background(VenomPalette.surfaceVariant)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .foregroundColor(.white)
+
+                TextEditor(text: $text)
+                    .font(.system(size: 14, design: .monospaced))
+                    .scrollContentBackground(.hidden)
+                    .padding(10)
+                    .frame(maxWidth: .infinity, minHeight: 190)
+                    .background(VenomPalette.surfaceVariant)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                if busy && total > 0 {
+                    ProgressView(value: Double(done), total: Double(total))
+                        .tint(library.theme.color)
+                }
+
+                Button {
+                    Task { await run() }
+                } label: {
+                    Text(busy ? "Importing \(done)/\(total)…" : "Import")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 13)
+                        .background(library.theme.color.opacity(busy ? 0.5 : 1))
+                        .clipShape(Capsule())
+                }
+                .disabled(busy || lines.isEmpty)
+
+                Spacer()
+            }
+            .padding(18)
+            .background(Color.black.ignoresSafeArea())
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Close") { dismiss() }.foregroundColor(library.theme.color)
+                }
+            }
+        }
+    }
+
+    private func run() async {
+        busy = true
+        total = lines.count
+        done = 0
+        var found: [VenomTrack] = []
+        for line in lines {
+            if let hit = (try? await VenomAPI.shared.search(query: line, type: "songs", limit: 1))?.first {
+                found.append(hit)
+            }
+            done += 1
+        }
+        let cleanName = playlistName.trimmingCharacters(in: .whitespacesAndNewlines)
+        library.createPlaylist(name: cleanName.isEmpty ? title : cleanName)
+        if let created = library.playlists.first {
+            for track in found {
+                library.addTrack(track, to: created.id)
+            }
+        }
+        busy = false
+        dismiss()
     }
 }
 

@@ -35,7 +35,6 @@ struct VenomRootView: View {
                     HomeTabView(
                         onOpenCollection: { selectedCollection = $0 },
                         onOpenSettings: { showSettings = true },
-                        onOpenParty: { showParty = true },
                         onOpenReplay: { showPerformance = true }
                     )
                 case .explore:
@@ -195,7 +194,6 @@ struct HomeTabView: View {
     @EnvironmentObject var library: LibraryStore
     let onOpenCollection: (VenomTrack) -> Void
     let onOpenSettings: () -> Void
-    let onOpenParty: () -> Void
     let onOpenReplay: () -> Void
 
     @State private var sections: [HomeSection] = []
@@ -294,12 +292,6 @@ struct HomeTabView: View {
                         Spacer()
 
                         HStack(spacing: 4) {
-                            Button(action: onOpenParty) {
-                                Image(systemName: "person.2.wave.2.fill")
-                                    .font(.system(size: 14, weight: .semibold))
-                                    .foregroundColor(.white.opacity(0.88))
-                                    .frame(width: 34, height: 34)
-                            }
                             Button(action: onOpenReplay) {
                                 Image(systemName: "gauge.with.dots.needle.67percent")
                                     .font(.system(size: 14, weight: .semibold))
@@ -650,6 +642,10 @@ struct ExploreTabView: View {
         MoodCard(id: "blues", num: "14", title: "Blues", query: "classic blues guitar", c1: Color(red: 0.14, green: 0.42, blue: 0.82), c2: Color(red: 0.05, green: 0.12, blue: 0.28)),
         MoodCard(id: "pop", num: "15", title: "Pop", query: "global pop hits 2026", c1: Color(red: 0.82, green: 0.20, blue: 0.46), c2: Color(red: 0.26, green: 0.06, blue: 0.16)),
         MoodCard(id: "electronic", num: "16", title: "Electronic", query: "electronic techno house", c1: Color(red: 0.12, green: 0.66, blue: 0.68), c2: Color(red: 0.04, green: 0.20, blue: 0.22)),
+        MoodCard(id: "rock", num: "17", title: "Rock", query: "classic rock anthems", c1: Color(red: 0.62, green: 0.24, blue: 0.18), c2: Color(red: 0.20, green: 0.07, blue: 0.05)),
+        MoodCard(id: "jazz", num: "18", title: "Jazz", query: "smooth jazz standards", c1: Color(red: 0.46, green: 0.34, blue: 0.20), c2: Color(red: 0.15, green: 0.10, blue: 0.05)),
+        MoodCard(id: "classical", num: "19", title: "Classical", query: "classical piano masterpieces", c1: Color(red: 0.54, green: 0.50, blue: 0.42), c2: Color(red: 0.17, green: 0.15, blue: 0.12)),
+        MoodCard(id: "latin", num: "20", title: "Latin", query: "latin reggaeton hits", c1: Color(red: 0.84, green: 0.42, blue: 0.10), c2: Color(red: 0.28, green: 0.12, blue: 0.02)),
     ]
 
     @State private var activeTitle: String?
@@ -661,7 +657,7 @@ struct ExploreTabView: View {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("BROWSE · 17 MOODS & GENRES")
+                        Text("BROWSE · \(moods.count + genres.count) MOODS & GENRES")
                             .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                             .tracking(1.6)
                             .foregroundColor(.white.opacity(0.55))
@@ -895,6 +891,8 @@ struct LibraryTabView: View {
     @State private var showParty = false
     @State private var showReplay = false
     @State private var showSpotify = false
+    @State private var showAppleImport = false
+    @State private var showAmazonImport = false
 
     private var holderName: String {
         let n = library.displayName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1074,6 +1072,20 @@ struct LibraryTabView: View {
                         .padding(.horizontal, 18)
                     }
 
+                    importTile(
+                        icon: "music.note.list",
+                        title: "Import Apple Music",
+                        sub: "From a pasted track list",
+                        colors: [Color(red: 0.86, green: 0.24, blue: 0.34), Color(red: 0.32, green: 0.08, blue: 0.14)]
+                    ) { showAppleImport = true }
+
+                    importTile(
+                        icon: "cart.fill",
+                        title: "Import Amazon Music",
+                        sub: "From a pasted song list",
+                        colors: [Color(red: 0.10, green: 0.44, blue: 0.86), Color(red: 0.04, green: 0.16, blue: 0.34)]
+                    ) { showAmazonImport = true }
+
                     collaborativeSection
                     playlistsSection
                 }
@@ -1085,6 +1097,14 @@ struct LibraryTabView: View {
         .sheet(isPresented: $showParty) { ListenTogetherSheet().environmentObject(party).environmentObject(library) }
         .sheet(isPresented: $showReplay) { ReplaySheet().environmentObject(library).environmentObject(audio) }
         .sheet(isPresented: $showSpotify) { SpotifyImportSheet().environmentObject(library) }
+        .sheet(isPresented: $showAppleImport) {
+            PasteImportSheet(title: "Import Apple Music", subtitle: "Paste one song per line: title and artist.")
+                .environmentObject(library)
+        }
+        .sheet(isPresented: $showAmazonImport) {
+            PasteImportSheet(title: "Import Amazon Music", subtitle: "Paste one song per line: title and artist.")
+                .environmentObject(library)
+        }
         .alert("New Playlist", isPresented: $showNewPlaylist) {
             TextField("Playlist name", text: $newPlaylistName)
             Button("Create") { library.createPlaylist(name: newPlaylistName); newPlaylistName = "" }
@@ -1219,6 +1239,33 @@ struct LibraryTabView: View {
                 .padding(.horizontal, 18)
             }
         }
+    }
+
+    private func importTile(icon: String, title: String, sub: String, colors: [Color], action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Color.white.opacity(0.16))
+                    .frame(width: 42, height: 42)
+                    .overlay(Image(systemName: icon).font(.system(size: 19, weight: .semibold)).foregroundColor(.white))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.system(size: 15, weight: .bold)).foregroundColor(.white)
+                    Text(sub).font(.system(size: 12.5)).foregroundColor(.white.opacity(0.7))
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(.white.opacity(0.55))
+            }
+            .padding(14)
+            .background(
+                LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.white.opacity(0.10), lineWidth: 0.8))
+            .padding(.horizontal, 18)
+        }
+        .buttonStyle(PressScaleButtonStyle())
     }
 
     private func statCol(label: String, value: String) -> some View {
