@@ -13,6 +13,17 @@ struct VenomRootView: View {
     @State private var selectedCollection: VenomTrack?
 
     var body: some View {
+        Group {
+            if !library.onboardingCompleted {
+                OnboardingView()
+                    .environmentObject(library)
+            } else {
+                mainShell
+            }
+        }
+    }
+
+    private var mainShell: some View {
         ZStack(alignment: .bottom) {
             ThemeBackdropView(theme: library.theme)
 
@@ -169,7 +180,8 @@ struct HomeTabView: View {
 
     private var greetingTitle: String {
         let hour = Calendar.current.component(.hour, from: Date())
-        let name = library.session?.displayName ?? "Listener"
+        let chosen = library.displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = !chosen.isEmpty ? chosen : (library.session?.displayName ?? "Listener")
         if hour < 5 { return "Late night, \(name)" }
         if hour < 12 { return "Good morning, \(name)" }
         if hour < 18 { return "Good afternoon, \(name)" }

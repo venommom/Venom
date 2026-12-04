@@ -755,3 +755,298 @@ extension View {
     }
 }
 
+struct VenomPassCardView: View {
+    let name: String
+    let theme: VenomTheme
+    let iconStyle: VenomIconStyle
+
+    private var passId: String {
+        let hash = abs(name.hashValue) % 100_000_000
+        let digits = String(format: "%08d", hash)
+        return "VNM \(digits.prefix(4)) \(digits.suffix(4))"
+    }
+
+    private var memberSince: String {
+        let fmt = DateFormatter()
+        fmt.dateFormat = "MMM yyyy"
+        return fmt.string(from: Date()).uppercased()
+    }
+
+    var body: some View {
+        ZStack {
+            LinearGradient(
+                colors: [theme.color.opacity(0.45), theme.backdropColors[0], Color(red: 0.06, green: 0.06, blue: 0.08)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            RadialGradient(
+                colors: [theme.color.opacity(0.42), .clear],
+                center: .topTrailing,
+                startRadius: 10,
+                endRadius: 210
+            )
+            Image("VenomLogo")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 130, height: 130)
+                .opacity(0.08)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                .padding(10)
+
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 8) {
+                    VenomMarkView(style: iconStyle, themeColor: theme.color, size: 22)
+                    Text("VENOM PASS")
+                        .font(.system(size: 10, weight: .bold).monospaced())
+                        .tracking(1.6)
+                        .foregroundColor(.white.opacity(0.85))
+                    Spacer()
+                    Text(passId)
+                        .font(.system(size: 9.5, weight: .semibold).monospaced())
+                        .foregroundColor(.white.opacity(0.58))
+                }
+
+                Spacer()
+
+                HStack(spacing: 14) {
+                    Circle()
+                        .fill(theme.color.opacity(0.28))
+                        .frame(width: 50, height: 50)
+                        .overlay(
+                            Text(String((name.isEmpty ? "V" : name).prefix(1)).uppercased())
+                                .font(.system(size: 22, weight: .bold))
+                                .foregroundColor(.white)
+                        )
+                        .overlay(Circle().stroke(Color.white.opacity(0.28), lineWidth: 1))
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("HOLDER")
+                            .font(.system(size: 9, weight: .semibold).monospaced())
+                            .tracking(1.4)
+                            .foregroundColor(.white.opacity(0.5))
+                        Text(name.isEmpty ? "Listener" : name)
+                            .font(.system(size: 20, weight: .bold))
+                            .foregroundColor(.white)
+                            .lineLimit(1)
+                    }
+                    Spacer()
+                }
+
+                Spacer()
+
+                HStack(alignment: .bottom) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("MEMBER SINCE")
+                            .font(.system(size: 8.5, weight: .semibold).monospaced())
+                            .tracking(1.2)
+                            .foregroundColor(.white.opacity(0.45))
+                        Text(memberSince)
+                            .font(.system(size: 11, weight: .bold).monospaced())
+                            .foregroundColor(.white.opacity(0.85))
+                    }
+                    Spacer()
+                    HStack(spacing: 2.5) {
+                        ForEach(0..<18, id: \.self) { i in
+                            let h = CGFloat(6 + ((i * 7 + name.count * 3) % 16))
+                            Capsule()
+                                .fill(Color.white.opacity(0.48))
+                                .frame(width: 2.2, height: h)
+                        }
+                    }
+                }
+            }
+            .padding(20)
+        }
+        .aspectRatio(1.62, contentMode: .fit)
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .stroke(LinearGradient(colors: [Color.white.opacity(0.28), theme.color.opacity(0.32), Color.white.opacity(0.08)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(0.6), radius: 22, y: 10)
+    }
+}
+
+struct OnboardingView: View {
+    @EnvironmentObject var library: LibraryStore
+    @State private var step = 0
+    @State private var nameInput = ""
+    @State private var showAccount = false
+
+    var body: some View {
+        ZStack {
+            ThemeBackdropView(theme: library.theme)
+
+            VStack(spacing: 0) {
+                HStack {
+                    if step > 0 {
+                        Button {
+                            withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) { step -= 1 }
+                        } label: {
+                            Image(systemName: "chevron.left")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundColor(.white)
+                                .frame(width: 36, height: 36)
+                                .liquidGlass(enabled: true, cornerRadius: 18, tint: library.theme.color)
+                        }
+                    } else {
+                        Spacer().frame(width: 36, height: 36)
+                    }
+                    Spacer()
+                    HStack(spacing: 6) {
+                        ForEach(0..<3, id: \.self) { i in
+                            Capsule()
+                                .fill(i == step ? library.theme.color : Color.white.opacity(0.22))
+                                .frame(width: i == step ? 22 : 7, height: 7)
+                                .animation(.spring(response: 0.3, dampingFraction: 0.8), value: step)
+                        }
+                    }
+                    Spacer()
+                    Button("Skip") {
+                        finishOnboarding()
+                    }
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(.white.opacity(0.65))
+                }
+                .padding(.horizontal, 22)
+                .padding(.top, 14)
+
+                Spacer()
+
+                if step == 0 {
+                    VStack(spacing: 20) {
+                        VenomMarkView(style: library.iconStyle, themeColor: library.theme.color, size: 96)
+                        VStack(spacing: 10) {
+                            Text("Welcome to Venom")
+                                .font(.system(size: 34, weight: .heavy))
+                                .tracking(-0.6)
+                                .foregroundColor(.white)
+                            Text("Stream millions of tracks, synced lyrics, offline downloads, and real-time listening rooms.")
+                                .font(.system(size: 15.5))
+                                .foregroundColor(.white.opacity(0.72))
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 18)
+                        }
+                    }
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                } else if step == 1 {
+                    VStack(spacing: 20) {
+                        VStack(spacing: 6) {
+                            Text("Your Venom Pass")
+                                .font(.system(size: 28, weight: .bold))
+                                .foregroundColor(.white)
+                            Text("What should we call you?")
+                                .font(.system(size: 14.5))
+                                .foregroundColor(.white.opacity(0.65))
+                        }
+
+                        VenomPassCardView(
+                            name: nameInput.isEmpty ? (library.displayName.isEmpty ? "Listener" : library.displayName) : nameInput,
+                            theme: library.theme,
+                            iconStyle: library.iconStyle
+                        )
+                        .padding(.horizontal, 22)
+
+                        TextField("Enter your name", text: $nameInput)
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundColor(.white)
+                            .padding(14)
+                            .liquidGlass(enabled: true, cornerRadius: 14, tint: library.theme.color)
+                            .padding(.horizontal, 22)
+                    }
+                    .transition(.opacity)
+                } else {
+                    VStack(spacing: 20) {
+                        VStack(spacing: 6) {
+                            Text("Pick Your Vibe")
+                                .font(.system(size: 28, weight: .bold))
+                                .foregroundColor(.white)
+                            Text("Switch themes & Liquid Glass anytime in Settings.")
+                                .font(.system(size: 14.5))
+                                .foregroundColor(.white.opacity(0.65))
+                        }
+
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 12) {
+                                ForEach(VenomTheme.allCases) { item in
+                                    let active = library.theme == item
+                                    Button {
+                                        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                                            library.theme = item
+                                        }
+                                    } label: {
+                                        VStack(alignment: .leading, spacing: 8) {
+                                            LinearGradient(colors: [item.backdropColors[0], item.color.opacity(0.55), Color.black], startPoint: .topLeading, endPoint: .bottomTrailing)
+                                                .frame(width: 130, height: 82)
+                                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                            Text(item.rawValue)
+                                                .font(.system(size: 15, weight: .bold))
+                                                .foregroundColor(.white)
+                                            Text(item.tagline)
+                                                .font(.system(size: 11.5))
+                                                .foregroundColor(.white.opacity(0.65))
+                                                .lineLimit(1)
+                                        }
+                                        .frame(width: 130)
+                                        .padding(10)
+                                        .liquidGlass(enabled: true, cornerRadius: 18, tint: active ? item.color : .white)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                                .stroke(active ? item.color : Color.clear, lineWidth: 1.8)
+                                        )
+                                    }
+                                }
+                            }
+                            .padding(.horizontal, 22)
+                        }
+
+                        Button {
+                            showAccount = true
+                        } label: {
+                            Label(library.session != nil ? "Signed in as @\(library.session!.username)" : "Sign in to Venom Account (Optional)", systemImage: "person.crop.circle.fill")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundColor(.white)
+                                .padding(.horizontal, 18)
+                                .padding(.vertical, 11)
+                                .liquidGlass(enabled: true, cornerRadius: 14, tint: library.theme.color)
+                        }
+                    }
+                    .transition(.opacity)
+                }
+
+                Spacer()
+
+                Button {
+                    if step < 2 {
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) { step += 1 }
+                    } else {
+                        finishOnboarding()
+                    }
+                } label: {
+                    Text(step == 0 ? "Get Started" : (step == 1 ? "Continue" : "Start Listening"))
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 15)
+                        .background(library.theme.color)
+                        .clipShape(Capsule())
+                        .shadow(color: library.theme.color.opacity(0.45), radius: 16, y: 6)
+                }
+                .padding(.horizontal, 24)
+                .padding(.bottom, 30)
+            }
+        }
+        .onAppear { nameInput = library.displayName }
+        .sheet(isPresented: $showAccount) { AccountSheet().environmentObject(library) }
+    }
+
+    private func finishOnboarding() {
+        let clean = nameInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !clean.isEmpty { library.displayName = clean }
+        withAnimation(.easeInOut(duration: 0.3)) {
+            library.onboardingCompleted = true
+        }
+    }
+}
+
+

@@ -534,6 +534,12 @@ struct SettingsSheet: View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 16) {
+                    VenomPassCardView(
+                        name: library.displayName.isEmpty ? (library.session?.displayName ?? "Listener") : library.displayName,
+                        theme: library.theme,
+                        iconStyle: library.iconStyle
+                    )
+
                     VStack(spacing: 2) {
                         settingsRow(icon: "person.crop.circle.fill", title: library.session?.displayName ?? "Venom Account", subtitle: library.session != nil ? "@\(library.session!.username) • Synced" : "Sign in to sync likes & history") {
                             showAccount = true
@@ -680,7 +686,7 @@ struct SettingsSheet: View {
                         Text("Venom iOS")
                             .font(.system(size: 15, weight: .bold))
                             .foregroundColor(.white)
-                        Text("Version 2.1.60 (Build 60)")
+                        Text("Version 2.1.61 (Build 61)")
                             .font(.system(size: 13))
                             .foregroundColor(VenomPalette.onSurfaceVariant)
                         Text("https://venom.mom/altstore/source.json")

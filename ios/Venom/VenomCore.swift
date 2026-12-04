@@ -319,6 +319,12 @@ final class LibraryStore: ObservableObject {
     @Published var liquidGlass: Bool = true {
         didSet { UserDefaults.standard.set(liquidGlass, forKey: glassKey) }
     }
+    @Published var displayName: String = "" {
+        didSet { UserDefaults.standard.set(displayName, forKey: nameKey) }
+    }
+    @Published var onboardingCompleted: Bool = false {
+        didSet { UserDefaults.standard.set(onboardingCompleted, forKey: onboardKey) }
+    }
 
     private let likedKey = "venom_ios_liked_v1"
     private let historyKey = "venom_ios_history_v1"
@@ -331,6 +337,8 @@ final class LibraryStore: ObservableObject {
     private let themeKey = "venom_ios_theme_v3"
     private let iconKey = "venom_ios_icon_v1"
     private let glassKey = "venom_ios_glass_v1"
+    private let nameKey = "venom_ios_name_v1"
+    private let onboardKey = "venom_ios_onboard_v1"
     private let eqKey = "venom_ios_eq_v1"
     private let crossfadeKey = "venom_ios_crossfade_v1"
 
@@ -360,6 +368,8 @@ final class LibraryStore: ObservableObject {
         if let t = UserDefaults.standard.string(forKey: themeKey), let parsed = VenomTheme(rawValue: t) { theme = parsed }
         if let ic = UserDefaults.standard.string(forKey: iconKey), let parsed = VenomIconStyle(rawValue: ic) { iconStyle = parsed }
         if UserDefaults.standard.object(forKey: glassKey) != nil { liquidGlass = UserDefaults.standard.bool(forKey: glassKey) }
+        displayName = UserDefaults.standard.string(forKey: nameKey) ?? ""
+        onboardingCompleted = UserDefaults.standard.bool(forKey: onboardKey)
         if let e = UserDefaults.standard.string(forKey: eqKey), let parsed = EQPreset(rawValue: e) {
             eqPreset = parsed
             eqBands = parsed.bands
