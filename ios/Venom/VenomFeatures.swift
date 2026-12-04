@@ -308,6 +308,232 @@ struct ListenTogetherSheet: View {
     }
 }
 
+struct DiscordSheet: View {
+    @EnvironmentObject var library: LibraryStore
+    @EnvironmentObject var audio: AudioEngine
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 16) {
+                    Toggle("Enable Discord Rich Presence", isOn: $library.discordRpcEnabled)
+                        .tint(library.theme.color)
+                        .foregroundColor(.white)
+                        .padding(16)
+                        .liquidGlass(enabled: library.liquidGlass, cornerRadius: 16, tint: library.theme.color)
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("DISCORD TOKEN")
+                            .font(.system(size: 11, weight: .bold))
+                            .tracking(1.2)
+                            .foregroundColor(VenomPalette.onSurfaceVariant)
+                        SecureField("Paste Discord token", text: $library.discordToken)
+                            .padding(12)
+                            .background(VenomPalette.surfaceVariant)
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .foregroundColor(.white)
+                        Text("Shows 'Listening to <Track> on Venom' live on your Discord profile.")
+                            .font(.system(size: 12.5))
+                            .foregroundColor(VenomPalette.onSurfaceVariant)
+                    }
+                    .padding(16)
+                    .liquidGlass(enabled: library.liquidGlass, cornerRadius: 16, tint: library.theme.color)
+
+                    Button {
+                        audio.updateDiscordPresence(track: audio.currentTrack, isPlaying: audio.isPlaying)
+                        dismiss()
+                    } label: {
+                        Text("Save & Connect")
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundColor(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 13)
+                            .background(library.theme.color)
+                            .clipShape(Capsule())
+                    }
+                }
+                .padding(18)
+            }
+            .background(Color.black.ignoresSafeArea())
+            .navigationTitle("Discord RPC")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }.foregroundColor(library.theme.color)
+                }
+            }
+        }
+    }
+}
+
+struct SpotifyImportSheet: View {
+    @EnvironmentObject var library: LibraryStore
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var urlInput = ""
+    @State private var importing = false
+    @State private var status = ""
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Paste a public Spotify playlist URL to import its tracks directly into a Venom playlist.")
+                    .font(.system(size: 13.5))
+                    .foregroundColor(VenomPalette.onSurfaceVariant)
+
+                TextField("https://open.spotify.com/playlist/...", text: $urlInput)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .padding(13)
+                    .background(VenomPalette.surfaceVariant)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .foregroundColor(.white)
+
+                Button {
+                    Task { await runImport() }
+                } label: {
+                    HStack {
+                        if importing { ProgressView().tint(.white) }
+                        Text(importing ? "Importing..." : "Import Playlist")
+                            .font(.system(size: 15, weight: .bold))
+                    }
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 13)
+                    .background(library.theme.color)
+                    .clipShape(Capsule())
+                }
+                .disabled(importing || !urlInput.contains("spotify.com/playlist/"))
+
+                if !status.isEmpty {
+                    Text(status)
+                        .font(.system(size: 13.5, weight: .medium))
+                        .foregroundColor(library.theme.color)
+                }
+                Spacer()
+            }
+            .padding(20)
+            .background(Color.black.ignoresSafeArea())
+            .navigationTitle("Spotify Import")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }.foregroundColor(library.theme.color)
+                }
+            }
+        }
+    }
+
+    private func runImport() async {
+        importing = true
+        status = "Fetching Spotify playlist..."
+        defer { importing = false }
+        guard let range = urlInput.range(of: "playlist/") else {
+            status = "Invalid Spotify playlist link."
+            return
+        }
+        let tail = String(urlInput[range.upperBound...])
+        let pid = tail.split(separator: "?").first.map(String.init) ?? tail
+        guard let embedURL = URL(string: "https://open.spotify.com/embed/playlist/\(pid)") else { return }
+        do {
+            let (data, _) = try await URLSession.shared.data(from: embedURL)
+            let html = String(data: data, encoding: .utf8) ?? ""
+            let pattern = #"\"title\":\"([^\"]+)\",\"subtitle\":\"([^\"]+)\""#
+            guard let regex = try? NSRegularExpression(pattern: pattern) else { return }
+            let ns = html as NSString
+            let matches = regex.matches(in: html, range: NSRange(location: 0, length: ns.length))
+            if matches.isEmpty {
+                status = "No tracks found (ensure the playlist is public)."
+                return
+            }
+            library.createPlaylist(name: "Spotify Import")
+            guard let plId = library.playlists.first?.id else { return }
+            var added = 0
+            for m in matches.prefix(25) {
+                let title = ns.substring(with: m.range(at: 1))
+                let artist = ns.substring(with: m.range(at: 2))
+                status = "Matching \(added + 1)/\(min(matches.count, 25)): \(title)..."
+                if let found = try? await VenomAPI.shared.search(query: "\(title) \(artist)", type: "songs", limit: 1).first {
+                    library.addTrack(found, to: plId)
+                    added += 1
+                }
+            }
+            status = "Imported \(added) tracks into 'Spotify Import'!"
+        } catch {
+            status = "Could not load Spotify playlist."
+        }
+    }
+}
+
+struct BackupSheet: View {
+    @EnvironmentObject var library: LibraryStore
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var backupURL: URL?
+    @State private var showImporter = false
+    @State private var message = ""
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Backup & Restore")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundColor(.white)
+                    Text("Export your Favorites, Playlists, History, and Theme to Files or iCloud Drive, or restore a previous Venom backup.")
+                        .font(.system(size: 13.5))
+                        .foregroundColor(VenomPalette.onSurfaceVariant)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16)
+                .liquidGlass(enabled: library.liquidGlass, cornerRadius: 16, tint: library.theme.color)
+
+                if let url = backupURL {
+                    ShareLink(item: url) {
+                        Label("Export Backup to Files / iCloud", systemImage: "square.and.arrow.up")
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundColor(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 13)
+                            .background(library.theme.color)
+                            .clipShape(Capsule())
+                    }
+                }
+
+                Button { showImporter = true } label: {
+                    Label("Restore from Backup File (.json)", systemImage: "arrow.down.doc.fill")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 13)
+                        .liquidGlass(enabled: library.liquidGlass, cornerRadius: 24, tint: library.theme.color)
+                }
+
+                if !message.isEmpty {
+                    Text(message).font(.system(size: 13.5, weight: .semibold)).foregroundColor(library.theme.color)
+                }
+                Spacer()
+            }
+            .padding(18)
+            .background(Color.black.ignoresSafeArea())
+            .navigationTitle("Backup & Restore")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }.foregroundColor(library.theme.color)
+                }
+            }
+            .onAppear { backupURL = library.exportBackupFile() }
+            .fileImporter(isPresented: $showImporter, allowedContentTypes: [.json]) { res in
+                if case .success(let url) = res {
+                    message = library.importBackupFile(url: url) ? "Backup restored successfully!" : "Invalid backup file."
+                }
+            }
+        }
+    }
+}
+
 struct ReplaySheet: View {
     @EnvironmentObject var library: LibraryStore
     @EnvironmentObject var audio: AudioEngine
@@ -1341,236 +1567,6 @@ struct DownloadManagerSheet: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }.foregroundColor(library.theme.color)
-                }
-            }
-        }
-    }
-}
-
-
-
-
-
-struct DiscordSheet: View {
-    @EnvironmentObject var library: LibraryStore
-    @EnvironmentObject var audio: AudioEngine
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 16) {
-                    Toggle("Enable Discord Rich Presence", isOn: $library.discordRpcEnabled)
-                        .tint(library.theme.color)
-                        .foregroundColor(.white)
-                        .padding(16)
-                        .liquidGlass(enabled: library.liquidGlass, cornerRadius: 16, tint: library.theme.color)
-
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("DISCORD TOKEN")
-                            .font(.system(size: 11, weight: .bold))
-                            .tracking(1.2)
-                            .foregroundColor(VenomPalette.onSurfaceVariant)
-                        SecureField("Paste Discord token", text: $library.discordToken)
-                            .padding(12)
-                            .background(VenomPalette.surfaceVariant)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .foregroundColor(.white)
-                        Text("Shows 'Listening to <Track> on Venom' live on your Discord profile.")
-                            .font(.system(size: 12.5))
-                            .foregroundColor(VenomPalette.onSurfaceVariant)
-                    }
-                    .padding(16)
-                    .liquidGlass(enabled: library.liquidGlass, cornerRadius: 16, tint: library.theme.color)
-
-                    Button {
-                        audio.updateDiscordPresence(track: audio.currentTrack, isPlaying: audio.isPlaying)
-                        dismiss()
-                    } label: {
-                        Text("Save & Connect")
-                            .font(.system(size: 15, weight: .bold))
-                            .foregroundColor(.white)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 13)
-                            .background(library.theme.color)
-                            .clipShape(Capsule())
-                    }
-                }
-                .padding(18)
-            }
-            .background(Color.black.ignoresSafeArea())
-            .navigationTitle("Discord RPC")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }.foregroundColor(library.theme.color)
-                }
-            }
-        }
-    }
-}
-
-struct SpotifyImportSheet: View {
-    @EnvironmentObject var library: LibraryStore
-    @Environment(\.dismiss) private var dismiss
-
-    @State private var urlInput = ""
-    @State private var importing = false
-    @State private var status = ""
-
-    var body: some View {
-        NavigationStack {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Paste a public Spotify playlist URL to import its tracks directly into a Venom playlist.")
-                    .font(.system(size: 13.5))
-                    .foregroundColor(VenomPalette.onSurfaceVariant)
-
-                TextField("https://open.spotify.com/playlist/...", text: $urlInput)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .padding(13)
-                    .background(VenomPalette.surfaceVariant)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .foregroundColor(.white)
-
-                Button {
-                    Task { await runImport() }
-                } label: {
-                    HStack {
-                        if importing { ProgressView().tint(.white) }
-                        Text(importing ? "Importing..." : "Import Playlist")
-                            .font(.system(size: 15, weight: .bold))
-                    }
-                    .foregroundColor(.white)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 13)
-                    .background(library.theme.color)
-                    .clipShape(Capsule())
-                }
-                .disabled(importing || !urlInput.contains("spotify.com/playlist/"))
-
-                if !status.isEmpty {
-                    Text(status)
-                        .font(.system(size: 13.5, weight: .medium))
-                        .foregroundColor(library.theme.color)
-                }
-                Spacer()
-            }
-            .padding(20)
-            .background(Color.black.ignoresSafeArea())
-            .navigationTitle("Spotify Import")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }.foregroundColor(library.theme.color)
-                }
-            }
-        }
-    }
-
-    private func runImport() async {
-        importing = true
-        status = "Fetching Spotify playlist..."
-        defer { importing = false }
-        guard let range = urlInput.range(of: "playlist/") else {
-            status = "Invalid Spotify playlist link."
-            return
-        }
-        let tail = String(urlInput[range.upperBound...])
-        let pid = tail.split(separator: "?").first.map(String.init) ?? tail
-        guard let embedURL = URL(string: "https://open.spotify.com/embed/playlist/\(pid)") else { return }
-        do {
-            let (data, _) = try await URLSession.shared.data(from: embedURL)
-            let html = String(data: data, encoding: .utf8) ?? ""
-            let pattern = #"\"title\":\"([^\"]+)\",\"subtitle\":\"([^\"]+)\""#
-            guard let regex = try? NSRegularExpression(pattern: pattern) else { return }
-            let ns = html as NSString
-            let matches = regex.matches(in: html, range: NSRange(location: 0, length: ns.length))
-            if matches.isEmpty {
-                status = "No tracks found (ensure the playlist is public)."
-                return
-            }
-            library.createPlaylist(name: "Spotify Import")
-            guard let plId = library.playlists.first?.id else { return }
-            var added = 0
-            for m in matches.prefix(25) {
-                let title = ns.substring(with: m.range(at: 1))
-                let artist = ns.substring(with: m.range(at: 2))
-                status = "Matching \(added + 1)/\(min(matches.count, 25)): \(title)..."
-                if let found = try? await VenomAPI.shared.search(query: "\(title) \(artist)", type: "songs", limit: 1).first {
-                    library.addTrack(found, to: plId)
-                    added += 1
-                }
-            }
-            status = "Imported \(added) tracks into 'Spotify Import'!"
-        } catch {
-            status = "Could not load Spotify playlist."
-        }
-    }
-}
-
-struct BackupSheet: View {
-    @EnvironmentObject var library: LibraryStore
-    @Environment(\.dismiss) private var dismiss
-
-    @State private var backupURL: URL?
-    @State private var showImporter = false
-    @State private var message = ""
-
-    var body: some View {
-        NavigationStack {
-            VStack(spacing: 16) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Backup & Restore")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundColor(.white)
-                    Text("Export your Favorites, Playlists, History, and Theme to Files or iCloud Drive, or restore a previous Venom backup.")
-                        .font(.system(size: 13.5))
-                        .foregroundColor(VenomPalette.onSurfaceVariant)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(16)
-                .liquidGlass(enabled: library.liquidGlass, cornerRadius: 16, tint: library.theme.color)
-
-                if let url = backupURL {
-                    ShareLink(item: url) {
-                        Label("Export Backup to Files / iCloud", systemImage: "square.and.arrow.up")
-                            .font(.system(size: 15, weight: .bold))
-                            .foregroundColor(.white)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 13)
-                            .background(library.theme.color)
-                            .clipShape(Capsule())
-                    }
-                }
-
-                Button { showImporter = true } label: {
-                    Label("Restore from Backup File (.json)", systemImage: "arrow.down.doc.fill")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 13)
-                        .liquidGlass(enabled: library.liquidGlass, cornerRadius: 24, tint: library.theme.color)
-                }
-
-                if !message.isEmpty {
-                    Text(message).font(.system(size: 13.5, weight: .semibold)).foregroundColor(library.theme.color)
-                }
-                Spacer()
-            }
-            .padding(18)
-            .background(Color.black.ignoresSafeArea())
-            .navigationTitle("Backup & Restore")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }.foregroundColor(library.theme.color)
-                }
-            }
-            .onAppear { backupURL = library.exportBackupFile() }
-            .fileImporter(isPresented: $showImporter, allowedContentTypes: [.json]) { res in
-                if case .success(let url) = res {
-                    message = library.importBackupFile(url: url) ? "Backup restored successfully!" : "Invalid backup file."
                 }
             }
         }
