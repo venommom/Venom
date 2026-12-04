@@ -846,21 +846,24 @@ struct SettingsSheet: View {
                     .padding(.top, 8)
 
                     Text("Settings")
-                        .font(.system(size: 34, weight: .regular))
-                        .tracking(-0.4)
+                        .font(AType.displayLarge)
+                        .tracking(-0.5)
                         .foregroundColor(.white)
 
-                    HStack(spacing: 10) {
+                    HStack(spacing: 4) {
                         Image(systemName: "magnifyingglass")
+                            .font(.system(size: 18, weight: .medium))
                             .foregroundColor(VenomPalette.onSurfaceVariant)
+                            .frame(width: 32, height: 32)
                         TextField("Search settings", text: $searchQuery)
+                            .font(AType.bodyLarge)
                             .foregroundColor(.white)
                     }
-                    .padding(.horizontal, 14)
-                    .frame(height: 44)
-                    .background(Color(red: 0.10, green: 0.11, blue: 0.14))
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.08), lineWidth: 0.7))
+                    .padding(.leading, 8)
+                    .padding(.trailing, 12)
+                    .frame(height: 46)
+                    .background(VenomPalette.surfaceVariant)
+                    .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
 
                     VStack(spacing: 0) {
                         Button { showAccount = true } label: {
@@ -871,14 +874,15 @@ struct SettingsSheet: View {
                                     .overlay(Image(systemName: "person").font(.system(size: 20)).foregroundColor(.white.opacity(0.85)))
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(library.session?.displayName ?? "Not signed in")
-                                        .font(.system(size: 16.5, weight: .bold))
+                                        .font(AType.titleMedium)
                                         .foregroundColor(.white)
                                     Text(library.session != nil ? "@\(library.session!.username) • Synced" : "Tap to sign in to Venom")
-                                        .font(.system(size: 13))
+                                        .font(AType.bodyMedium)
                                         .foregroundColor(VenomPalette.onSurfaceVariant)
-                                    Text("Account & integrations")
-                                        .font(.system(size: 11.5))
-                                        .foregroundColor(VenomPalette.onSurfaceVariant.opacity(0.75))
+                                    Text("ACCOUNT & INTEGRATIONS")
+                                        .font(AType.mono)
+                                        .tracking(1.5)
+                                        .foregroundColor(VenomPalette.onSurfaceVariant)
                                 }
                                 Spacer()
                                 Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundColor(VenomPalette.onSurfaceVariant)
@@ -890,16 +894,16 @@ struct SettingsSheet: View {
 
                         Button { showParty = true } label: {
                             HStack(spacing: 14) {
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                RoundedRectangle(cornerRadius: 11, style: .continuous)
                                     .fill(Color(red: 0.16, green: 0.76, blue: 0.36))
-                                    .frame(width: 34, height: 34)
-                                    .overlay(Image(systemName: "person.2.fill").font(.system(size: 15)).foregroundColor(.white))
+                                    .frame(width: 36, height: 36)
+                                    .overlay(Image(systemName: "person.2.fill").font(.system(size: 17)).foregroundColor(.white))
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("Listen together")
-                                        .font(.system(size: 15.5, weight: .semibold))
+                                        .font(AType.titleMedium)
                                         .foregroundColor(.white)
                                     Text(party.partyCode != nil ? "Room \(party.partyCode!) active" : "Share a code and play the same music, in time")
-                                        .font(.system(size: 12.5))
+                                        .font(AType.bodyMedium)
                                         .foregroundColor(VenomPalette.onSurfaceVariant)
                                         .lineLimit(1)
                                 }
@@ -909,9 +913,9 @@ struct SettingsSheet: View {
                             .padding(14)
                         }
                     }
-                    .background(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.95))
-                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.white.opacity(0.06), lineWidth: 0.7))
+                    .background(VenomPalette.surfaceVariant)
+                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.white.opacity(0.08), lineWidth: 0.5))
 
                     VStack(alignment: .leading, spacing: 8) {
                         Text("AUDIO QUALITY")
@@ -928,7 +932,7 @@ struct SettingsSheet: View {
                                         .frame(width: 32, height: 32)
                                         .overlay(Image(systemName: "puzzlepiece.extension.fill").font(.system(size: 15)).foregroundColor(.white))
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text("Sources & Equalizer").font(.system(size: 15.5, weight: .semibold)).foregroundColor(.white)
+                                        Text("Sources & Equalizer").font(AType.titleMedium).foregroundColor(.white)
                                         Text("Venom stream • \(library.eqPreset.rawValue) EQ").font(.system(size: 12.5)).foregroundColor(VenomPalette.onSurfaceVariant)
                                     }
                                     Spacer()
@@ -972,9 +976,9 @@ struct SettingsSheet: View {
                             }
                             .padding(14)
                         }
-                        .background(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.95))
-                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.white.opacity(0.06), lineWidth: 0.7))
+                        .background(VenomPalette.surfaceVariant)
+                        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.white.opacity(0.08), lineWidth: 0.5))
                     }
 
                     VStack(alignment: .leading, spacing: 10) {
@@ -1010,9 +1014,9 @@ struct SettingsSheet: View {
                                         .padding(14)
                                     }
                                     .frame(height: 106)
-                                    .background(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.95))
-                                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.white.opacity(0.06), lineWidth: 0.7))
+                                    .background(VenomPalette.surfaceVariant)
+                                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.white.opacity(0.08), lineWidth: 0.5))
                                 }
                             }
                         }
@@ -1020,7 +1024,7 @@ struct SettingsSheet: View {
 
                     VStack(spacing: 6) {
                         VenomMarkView(style: library.iconStyle, themeColor: library.theme.color, size: 34)
-                        Text("Venom 2.1.82")
+                        Text("Venom 2.1.83")
                             .font(.system(size: 12.5, weight: .medium))
                             .foregroundColor(VenomPalette.onSurfaceVariant)
                     }
