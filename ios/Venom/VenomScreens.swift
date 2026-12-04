@@ -819,6 +819,9 @@ struct RadioTabView: View {
                 .padding(.horizontal, 18)
                 .padding(.top, 10)
 
+                if library.session == nil {
+                    radioSignIn
+                } else {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                     ForEach(stations) { st in
                         Button {
@@ -858,9 +861,62 @@ struct RadioTabView: View {
                     }
                 }
                 .padding(.horizontal, 18)
+                }
             }
             .padding(.bottom, audio.currentTrack == nil ? 96 : 168)
         }
+    }
+
+    private var radioSignIn: some View {
+        Button(action: onOpenSettings) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("VENOM × YOUTUBE MUSIC")
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .tracking(1.4)
+                    .foregroundColor(.white.opacity(0.55))
+                Text("Sign in to YouTube Music")
+                    .font(.system(size: 21, weight: .heavy))
+                    .foregroundColor(.white)
+                    .padding(.top, 6)
+                HStack(spacing: 8) {
+                    GoogleGMark(size: 18)
+                    Text("Sign in with Google")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundColor(.black)
+                }
+                .padding(.leading, 16)
+                .padding(.trailing, 20)
+                .padding(.vertical, 10)
+                .background(Color.white)
+                .clipShape(Capsule())
+                .padding(.top, 16)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 18)
+            .background(
+                ZStack {
+                    LinearGradient(
+                        colors: [Color(red: 0.10, green: 0.09, blue: 0.11), Color(red: 0.05, green: 0.05, blue: 0.06)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                    RadialGradient(
+                        colors: [library.theme.color.opacity(0.55), library.theme.color.opacity(0.10), .clear],
+                        center: UnitPoint(x: 0.95, y: 0),
+                        startRadius: 10,
+                        endRadius: 320
+                    )
+                }
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .stroke(Color.white.opacity(0.10), lineWidth: 0.7)
+            )
+            .padding(.horizontal, 18)
+        }
+        .buttonStyle(PressScaleButtonStyle())
     }
 
     private func startStation(_ st: RadioStation) async {
