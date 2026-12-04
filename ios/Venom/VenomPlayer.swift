@@ -676,21 +676,26 @@ struct NowPlayingView: View {
                 let activeIdx = audio.activeLyricIndex()
                 ScrollViewReader { proxy in
                     ScrollView(showsIndicators: false) {
-                        LazyVStack(alignment: .leading, spacing: 20) {
+                        LazyVStack(alignment: .leading, spacing: 0) {
                             Spacer().frame(height: 22)
                             ForEach(Array(audio.syncedLyrics.enumerated()), id: \.element.id) { idx, line in
                                 let isActive = idx == activeIdx
                                 Text(line.text)
-                                    .font(.system(size: isActive ? 25 : 20, weight: .bold))
-                                    .foregroundColor(isActive ? .white : .white.opacity(0.32))
+                                    .font(.system(size: isActive ? 34 : 30, weight: .bold))
+                                    .foregroundColor(isActive ? .white : .white.opacity(0.45))
+                                    .lineSpacing(isActive ? 7 : 8)
+                                    .fixedSize(horizontal: false, vertical: true)
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                                    .animation(.easeOut(duration: 0.2), value: activeIdx)
+                                    .shadow(color: library.theme.color.opacity(isActive ? 0.62 : 0), radius: isActive ? 6 : 0)
+                                    .animation(.easeOut(duration: 0.22), value: activeIdx)
+                                    .padding(.vertical, 7)
+                                    .contentShape(Rectangle())
                                     .id(idx)
                                     .onTapGesture { audio.seek(to: line.time) }
                             }
-                            Spacer().frame(height: 50)
+                            Spacer().frame(height: 48)
                         }
-                        .padding(.horizontal, 26)
+                        .padding(.horizontal, 24)
                     }
                     .onChange(of: activeIdx) { newVal in
                         if let idx = newVal {
@@ -1015,7 +1020,7 @@ struct SettingsSheet: View {
 
                     VStack(spacing: 6) {
                         VenomMarkView(style: library.iconStyle, themeColor: library.theme.color, size: 34)
-                        Text("Venom 2.1.81")
+                        Text("Venom 2.1.82")
                             .font(.system(size: 12.5, weight: .medium))
                             .foregroundColor(VenomPalette.onSurfaceVariant)
                     }
