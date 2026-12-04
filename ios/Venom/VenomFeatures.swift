@@ -1278,258 +1278,414 @@ struct VenomPassCardView: View {
     }
 }
 
+struct GoogleGMark: View {
+    var size: CGFloat = 18
+
+    private let blue = Color(red: 0.259, green: 0.522, blue: 0.957)
+    private let green = Color(red: 0.204, green: 0.659, blue: 0.325)
+    private let yellow = Color(red: 0.984, green: 0.737, blue: 0.020)
+    private let red = Color(red: 0.918, green: 0.263, blue: 0.208)
+
+    var body: some View {
+        Canvas { ctx, canvasSize in
+            let s = min(canvasSize.width, canvasSize.height)
+            let line = s * 0.23
+            let radius = (s - line) / 2
+            let center = CGPoint(x: canvasSize.width / 2, y: canvasSize.height / 2)
+            let arcs: [(Double, Double, Color)] = [
+                (-40, 45, blue),
+                (45, 135, green),
+                (135, 215, yellow),
+                (215, 320, red),
+            ]
+            for arc in arcs {
+                var path = Path()
+                path.addArc(center: center, radius: radius, startAngle: .degrees(arc.0), endAngle: .degrees(arc.1), clockwise: false)
+                ctx.stroke(path, with: .color(arc.2), style: StrokeStyle(lineWidth: line, lineCap: .butt))
+            }
+            var bar = Path()
+            bar.move(to: CGPoint(x: center.x, y: center.y))
+            bar.addLine(to: CGPoint(x: center.x + radius + line / 2, y: center.y))
+            ctx.stroke(bar, with: .color(blue), style: StrokeStyle(lineWidth: line, lineCap: .butt))
+        }
+        .frame(width: size, height: size)
+    }
+}
+
+struct PressScaleButtonStyle: ButtonStyle {
+    var pressedScale: CGFloat = 0.97
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? pressedScale : 1)
+            .animation(.spring(response: 0.26, dampingFraction: 0.72), value: configuration.isPressed)
+    }
+}
+
+private enum OnboardingColors {
+    static let ink = Color(red: 0.02, green: 0.02, blue: 0.03)
+    static let pill = Color(red: 0xED / 255.0, green: 0xE0 / 255.0, blue: 0xC2 / 255.0)
+    static let ember = Color(red: 0.90, green: 0.15, blue: 0.20)
+    static let emberDeep = Color(red: 0.42, green: 0.04, blue: 0.10)
+}
+
+private struct OnboardingReveal: ViewModifier {
+    let order: Int
+    let rise: CGFloat
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown ? 0 : rise)
+            .onAppear {
+                withAnimation(.easeOut(duration: 0.55).delay(Double(order) * 0.07)) {
+                    shown = true
+                }
+            }
+    }
+}
+
+private extension View {
+    func onboardingReveal(order: Int, rise: CGFloat = 18) -> some View {
+        modifier(OnboardingReveal(order: order, rise: rise))
+    }
+}
+
+private struct OnboardingPill: View {
+    let label: String
+    var primary: Bool = true
+    var enabled: Bool = true
+    var leading: AnyView? = nil
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                if let leading { leading }
+                Text(label)
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundColor(primary ? .black : .white)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 56)
+            .background(primary ? OnboardingColors.pill : Color.white.opacity(0.16))
+            .clipShape(Capsule())
+            .opacity(enabled ? 1 : 0.4)
+        }
+        .buttonStyle(PressScaleButtonStyle())
+        .disabled(!enabled)
+    }
+}
+
 struct OnboardingView: View {
     @EnvironmentObject var library: LibraryStore
     @State private var step = 0
     @State private var nameInput = ""
     @State private var showAccount = false
     @State private var showThemePicker = false
+    @State private var emberAnchor: CGFloat = 0.82
+    @State private var tilt: Double = -3
+    @State private var forward = true
+
+    private let nameLimit = 40
 
     var body: some View {
-        ZStack {
-            Color(red: 0.02, green: 0.02, blue: 0.03).ignoresSafeArea()
-            RadialGradient(
-                colors: [library.theme.color.opacity(0.26), .clear],
-                center: UnitPoint(x: 0.82, y: 0.14),
-                startRadius: 12,
-                endRadius: 340
-            )
-            .ignoresSafeArea()
+        GeometryReader { geo in
+            ZStack {
+                OnboardingColors.ink.ignoresSafeArea()
+                backdrop(size: geo.size)
 
-            VStack(spacing: 0) {
-                if step == 0 {
-                    welcomeStep
-                } else if step == 1 {
-                    nameStep
-                } else {
-                    connectStep
-                }
-            }
-            .padding(.horizontal, 26)
-
-            VStack {
-                HStack {
-                    if step > 0 {
-                        Button {
-                            withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) { step -= 1 }
-                        } label: {
-                            Image(systemName: "chevron.left")
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundColor(.white)
-                                .frame(width: 38, height: 38)
-                                .liquidGlass(enabled: true, cornerRadius: 19, tint: library.theme.color)
-                        }
+                ZStack {
+                    switch step {
+                    case 0:
+                        welcomeStep
+                    case 1:
+                        nameStep
+                    default:
+                        connectStep
                     }
+                }
+                .id(step)
+                .transition(.asymmetric(
+                    insertion: .opacity.combined(with: .offset(x: forward ? geo.size.width / 3 : -geo.size.width / 3)),
+                    removal: .opacity.combined(with: .offset(x: forward ? -geo.size.width / 3 : geo.size.width / 3))
+                ))
+
+                VStack {
+                    topControls
                     Spacer()
-                    HStack(spacing: 6) {
-                        if showThemePicker {
-                            ForEach(VenomTheme.allCases) { item in
-                                let active = library.theme == item
-                                Button {
-                                    withAnimation(.easeInOut(duration: 0.25)) { library.theme = item }
-                                } label: {
-                                    Circle()
-                                        .fill(LinearGradient(colors: [item.color, item.accent2], startPoint: .topLeading, endPoint: .bottomTrailing))
-                                        .frame(width: 28, height: 28)
-                                        .overlay(Circle().stroke(active ? Color.white : Color.clear, lineWidth: 2))
-                                }
-                            }
-                        }
-                        Button {
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
-                                showThemePicker.toggle()
-                            }
-                        } label: {
-                            Image(systemName: "paintpalette.fill")
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundColor(.white)
-                                .frame(width: 34, height: 34)
-                        }
-                    }
-                    .padding(.horizontal, showThemePicker ? 8 : 3)
-                    .padding(.vertical, 3)
-                    .liquidGlass(enabled: true, cornerRadius: 22, tint: library.theme.color)
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 10)
-                Spacer()
             }
         }
-        .onAppear { nameInput = library.displayName }
-        .sheet(isPresented: $showAccount) { AccountSheet().environmentObject(library) }
+        .onAppear {
+            nameInput = library.displayName
+        }
+        .sheet(isPresented: $showAccount) {
+            AccountSheet().environmentObject(library)
+        }
     }
 
-    private var pillCream: Color {
-        Color(red: 0xED / 255.0, green: 0xE0 / 255.0, blue: 0xC2 / 255.0)
+    private func backdrop(size: CGSize) -> some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            let anchor = emberAnchor + 0.08 * CGFloat(sin(t * 0.45))
+            let radius = size.width * 0.95
+            ZStack {
+                Circle()
+                    .fill(RadialGradient(
+                        colors: [OnboardingColors.ember.opacity(0.42), OnboardingColors.emberDeep.opacity(0.22), .clear],
+                        center: .center,
+                        startRadius: 0,
+                        endRadius: radius
+                    ))
+                    .frame(width: radius * 2, height: radius * 2)
+                    .position(x: size.width * anchor, y: size.height * (0.16 + 0.05 * CGFloat(sin(t * 0.9))))
+                LinearGradient(
+                    colors: [.clear, .clear, OnboardingColors.ink.opacity(0.9)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+    }
+
+    private var topControls: some View {
+        HStack {
+            Spacer()
+            HStack(spacing: 6) {
+                if showThemePicker {
+                    ForEach(VenomTheme.allCases) { item in
+                        let active = library.theme == item
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.25)) { library.theme = item }
+                        } label: {
+                            Circle()
+                                .fill(LinearGradient(colors: [item.color, item.accent2], startPoint: .topLeading, endPoint: .bottomTrailing))
+                                .frame(width: 28, height: 28)
+                                .overlay(Circle().stroke(active ? Color.white : Color.clear, lineWidth: 2))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                Button {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                        showThemePicker.toggle()
+                    }
+                } label: {
+                    Image(systemName: "paintpalette.fill")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundColor(.white)
+                        .frame(width: 34, height: 34)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, showThemePicker ? 8 : 3)
+            .padding(.vertical, 3)
+            .liquidGlass(enabled: true, cornerRadius: 22, tint: library.theme.color)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+    }
+
+    private var appVersionLabel: String {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.1.67"
+        return "VENOM · V\(version)"
     }
 
     private var welcomeStep: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Spacer().frame(height: 58)
-            Text("VENOM · V2.1.66")
-                .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                .tracking(1.6)
-                .foregroundColor(.white.opacity(0.55))
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                Spacer().frame(height: 36)
+                Text(appVersionLabel)
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .tracking(1.6)
+                    .foregroundColor(.white.opacity(0.55))
+                    .onboardingReveal(order: 0, rise: 12)
 
-            Spacer()
-            HStack {
                 Spacer()
-                VenomMarkView(style: library.iconStyle, themeColor: library.theme.color, size: 196)
+                HStack {
+                    Spacer()
+                    VenomMarkView(style: library.iconStyle, themeColor: library.theme.color, size: 250)
+                        .onboardingReveal(order: 0, rise: 24)
+                    Spacer()
+                }
                 Spacer()
+
+                Text("Welcome to")
+                    .font(.system(size: 30, weight: .bold))
+                    .tracking(-0.6)
+                    .foregroundColor(.white.opacity(0.72))
+                    .onboardingReveal(order: 1)
+                Text("Venom")
+                    .font(.system(size: 84, weight: .heavy))
+                    .tracking(-3.6)
+                    .foregroundColor(.white)
+                    .onboardingReveal(order: 2, rise: 26)
+                Text("Millions of songs, lyrics that move with them, and a library that is yours.")
+                    .font(.system(size: 17))
+                    .lineSpacing(3)
+                    .foregroundColor(.white.opacity(0.66))
+                    .padding(.top, 10)
+                    .onboardingReveal(order: 3)
+                Spacer().frame(height: 30)
             }
-            Spacer()
+            .padding(.horizontal, 28)
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .onTapGesture { go(1) }
 
-            Text("Welcome to")
-                .font(.system(size: 28, weight: .bold))
-                .tracking(-0.5)
-                .foregroundColor(.white.opacity(0.72))
-            Text("Venom")
-                .font(.system(size: 74, weight: .heavy))
-                .tracking(-3.2)
-                .foregroundColor(.white)
-                .padding(.top, -6)
-            Text("Millions of songs, lyrics that move with them, and a library that is yours.")
-                .font(.system(size: 16))
-                .foregroundColor(.white.opacity(0.66))
-                .padding(.top, 4)
-
-            Spacer().frame(height: 28)
-
-            Button {
-                withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { step = 1 }
-            } label: {
-                Text("Get started")
-                    .font(.system(size: 16.5, weight: .bold))
-                    .foregroundColor(.black)
+            VStack(spacing: 0) {
+                OnboardingPill(label: "Get started") { go(1) }
+                Text("TAP ANYWHERE TO BEGIN")
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .tracking(1.5)
+                    .foregroundColor(.white.opacity(0.4))
                     .frame(maxWidth: .infinity)
-                    .frame(height: 54)
-                    .background(pillCream)
-                    .clipShape(Capsule())
+                    .padding(.top, 12)
+                Spacer().frame(height: 16)
             }
-
-            Text("TAP ANYWHERE TO BEGIN")
-                .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                .tracking(1.5)
-                .foregroundColor(.white.opacity(0.4))
-                .frame(maxWidth: .infinity)
-                .padding(.top, 12)
-                .padding(.bottom, 18)
-        }
-        .contentShape(Rectangle())
-        .onTapGesture {
-            withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { step = 1 }
+            .padding(.horizontal, 28)
         }
     }
 
     private var nameStep: some View {
         let trimmed = nameInput.trimmingCharacters(in: .whitespacesAndNewlines)
-        return VStack(alignment: .leading, spacing: 14) {
-            Spacer().frame(height: 58)
+        return VStack(alignment: .leading, spacing: 0) {
+            Spacer().frame(height: 48)
             Text("Make it yours")
-                .font(.system(size: 34, weight: .bold))
-                .tracking(-0.5)
+                .font(.system(size: 40, weight: .bold))
+                .tracking(-1.2)
                 .foregroundColor(.white)
             Text("Your name goes on your Venom Pass.")
-                .font(.system(size: 14.5))
-                .foregroundColor(.white.opacity(0.65))
+                .font(.system(size: 17))
+                .foregroundColor(.white.opacity(0.66))
+                .padding(.top, 8)
 
-            Spacer()
+            Spacer(minLength: 12)
 
             VenomPassCardView(
                 name: trimmed.isEmpty ? "Listener" : trimmed,
                 theme: library.theme,
                 iconStyle: library.iconStyle
             )
-            .rotationEffect(.degrees(-2.5))
+            .rotationEffect(.degrees(tilt))
+            .onboardingReveal(order: 1, rise: 40)
 
-            Spacer()
+            Spacer(minLength: 12)
 
             Text("What should we call you?")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundColor(.white)
-
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundColor(.white.opacity(0.78))
+                .padding(.leading, 4)
             TextField("Your name", text: $nameInput)
-                .font(.system(size: 18, weight: .medium))
+                .font(.system(size: 26, weight: .medium))
+                .tracking(-0.6)
                 .foregroundColor(.white)
-                .padding(.horizontal, 18)
-                .frame(height: 52)
-                .background(Color.white.opacity(0.11))
+                .padding(.horizontal, 24)
+                .frame(height: 64)
+                .background(Color.white.opacity(0.14))
                 .clipShape(Capsule())
-
+                .padding(.top, 12)
+                .onChange(of: nameInput) { value in
+                    if value.count > nameLimit {
+                        nameInput = String(value.prefix(nameLimit))
+                        return
+                    }
+                    withAnimation(.spring(response: 0.22, dampingFraction: 0.4)) {
+                        tilt = value.count % 2 == 0 ? -1.6 : -4.4
+                    }
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 120_000_000)
+                        withAnimation(.spring(response: 0.4, dampingFraction: 0.5)) { tilt = -3 }
+                    }
+                }
             Text("Friends see this when you Listen Together. You can change it later in Settings.")
-                .font(.system(size: 12.5))
+                .font(.system(size: 13))
                 .foregroundColor(.white.opacity(0.5))
-
-            Button {
+                .padding(.horizontal, 4)
+                .padding(.top, 10)
+            Spacer().frame(height: 24)
+            OnboardingPill(label: "Next", enabled: !trimmed.isEmpty) {
                 library.displayName = trimmed
-                withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { step = 2 }
-            } label: {
-                Text("Next")
-                    .font(.system(size: 16.5, weight: .bold))
-                    .foregroundColor(.black.opacity(trimmed.isEmpty ? 0.5 : 1.0))
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 54)
-                    .background(pillCream.opacity(trimmed.isEmpty ? 0.45 : 1.0))
-                    .clipShape(Capsule())
+                if library.session != nil {
+                    finishOnboarding()
+                } else {
+                    go(2)
+                }
             }
-            .disabled(trimmed.isEmpty)
-            .padding(.top, 6)
-            .padding(.bottom, 20)
+            Spacer().frame(height: 16)
         }
+        .padding(.horizontal, 28)
     }
 
     private var connectStep: some View {
         let holder = nameInput.trimmingCharacters(in: .whitespacesAndNewlines)
         let shownName = holder.isEmpty ? "Listener" : holder
-        return VStack(alignment: .leading, spacing: 14) {
-            Spacer().frame(height: 58)
-            Text("HELLO, \(shownName.uppercased()).")
-                .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                .tracking(1.6)
-                .foregroundColor(.white.opacity(0.72))
-            Text("Connect your Venom account")
-                .font(.system(size: 32, weight: .bold))
-                .tracking(-0.5)
-                .foregroundColor(.white)
-            Text("Bring your library, playlists and mixes with you, and start a Listen Together party with friends.")
-                .font(.system(size: 14.5))
-                .foregroundColor(.white.opacity(0.65))
-
-            Spacer()
-
-            VenomPassCardView(
-                name: shownName,
-                theme: library.theme,
-                iconStyle: library.iconStyle
-            )
-            .rotationEffect(.degrees(-2.5))
-
-            Spacer()
-
-            Button {
-                showAccount = true
-            } label: {
-                Text(library.session != nil ? "Signed in as @\(library.session!.username)" : "Sign in to Venom")
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundColor(.black)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 54)
-                    .background(pillCream)
-                    .clipShape(Capsule())
-            }
-
-            Button {
-                finishOnboarding()
-            } label: {
-                Text(library.session != nil ? "Start listening" : "Skip sign in")
-                    .font(.system(size: 15.5, weight: .semibold))
+        return VStack(alignment: .leading, spacing: 0) {
+            Spacer().frame(height: 16)
+            Button { go(1) } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 18, weight: .semibold))
                     .foregroundColor(.white)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 52)
-                    .background(Color.white.opacity(0.11))
-                    .clipShape(Capsule())
+                    .frame(width: 40, height: 40)
+                    .background(Color.white.opacity(0.16))
+                    .clipShape(Circle())
             }
-            .padding(.bottom, 18)
+            .buttonStyle(PressScaleButtonStyle())
+
+            Spacer().frame(height: 20)
+
+            if !holder.isEmpty {
+                Text("HELLO, \(shownName.uppercased()).")
+                    .font(.system(size: 12, weight: .medium, design: .monospaced))
+                    .tracking(1.4)
+                    .foregroundColor(library.theme.accent2)
+                Spacer().frame(height: 8)
+            }
+
+            Text("Connect your YouTube account")
+                .font(.system(size: 40, weight: .bold))
+                .tracking(-1.2)
+                .fixedSize(horizontal: false, vertical: true)
+                .foregroundColor(.white)
+                .onboardingReveal(order: 0, rise: 14)
+            Text("Bring your library, playlists and mixes with you, and start a Listen Together party with friends.")
+                .font(.system(size: 17))
+                .lineSpacing(3)
+                .foregroundColor(.white.opacity(0.72))
+                .padding(.top, 14)
+                .onboardingReveal(order: 1, rise: 12)
+
+            Spacer(minLength: 12)
+
+            VenomPassCardView(name: shownName, theme: library.theme, iconStyle: library.iconStyle)
+                .scaleEffect(0.86)
+                .rotationEffect(.degrees(4))
+                .onboardingReveal(order: 1, rise: 60)
+
+            Spacer(minLength: 12)
+
+            OnboardingPill(label: "Sign in with Google", leading: AnyView(GoogleGMark(size: 20))) {
+                showAccount = true
+            }
+            OnboardingPill(label: "Skip sign in", primary: false) {
+                finishOnboarding()
+            }
+            .padding(.top, 12)
+            Spacer().frame(height: 16)
+        }
+        .padding(.horizontal, 28)
+    }
+
+    private func go(_ next: Int) {
+        forward = next > step
+        withAnimation(.timingCurve(0.2, 0, 0, 1, duration: 0.46)) {
+            step = next
+            emberAnchor = next == 0 ? 0.82 : (next == 1 ? 0.25 : 0.7)
         }
     }
 

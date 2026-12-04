@@ -218,15 +218,55 @@ struct HomeTabView: View {
         TopPickMoodItem(id: "late", title: "Late Night", query: "late night r&b chill vibes", c1: Color(red: 0.86, green: 0.46, blue: 0.16), c2: Color(red: 0.44, green: 0.18, blue: 0.06)),
     ]
 
+    private let greetingsMorning = ["Good morning", "Rise and shine", "Coffee first", "Up and at ’em", "Fresh start"]
+    private let greetingsAfternoon = ["Good afternoon", "Post-lunch vibes", "Halfway there", "Still going strong", "Hey there"]
+    private let greetingsEvening = ["Good evening", "Golden hour", "Kick back", "Wind-down time", "Lights low"]
+    private let greetingsNight = ["Up late", "Night owl hours", "Still awake", "Burning the midnight oil", "Sleep can wait"]
+    private let homeQuotes = [
+        "Skip responsibly.",
+        "Today’s forecast: 100% chance of bangers.",
+        "Headphones on. World off.",
+        "No skips were harmed in the making of this playlist.",
+        "Some days you need one song. Some days, forty.",
+        "Your taste is excellent. We checked.",
+        "Volume up, worries down.",
+        "It’s not a phase. It’s a playlist.",
+        "Dance like the shuffle button is watching.",
+        "Hydrate. Then press play.",
+        "Life’s too short for bad playlists.",
+        "One more song. Okay, one more.",
+        "Music: cheaper than therapy, and it has a beat.",
+        "Somewhere, a song is waiting to become your favourite.",
+        "Breathe in. Press play. Breathe out.",
+        "The aux cord believes in you.",
+        "Plants grow better with music. So do people.",
+        "Your neighbours called. They want the name of this song.",
+        "Every great day has a soundtrack.",
+        "Sing like nobody’s listening. Somebody probably is.",
+    ]
+
+    private var greetingSeed: Int {
+        Calendar.current.ordinality(of: .day, in: .year, for: Date()) ?? 1
+    }
+
     private var greetingTitle: String {
         let hour = Calendar.current.component(.hour, from: Date())
+        let pool: [String]
+        switch hour {
+        case 5...11: pool = greetingsMorning
+        case 12...16: pool = greetingsAfternoon
+        case 17...21: pool = greetingsEvening
+        default: pool = greetingsNight
+        }
+        let greeting = pool[abs(greetingSeed) % pool.count]
         let chosen = library.displayName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let name = !chosen.isEmpty ? chosen : (library.session?.displayName ?? "Listener")
-        if hour < 5 { return "Late night, \(name)" }
-        if hour < 12 { return "Good morning, \(name)" }
-        if hour < 17 { return "Good afternoon, \(name)" }
-        if hour < 20 { return "Golden hour, \(name)" }
-        return "Good evening, \(name)"
+        let raw = chosen.isEmpty ? (library.session?.displayName ?? "") : chosen
+        let first = raw.split(separator: " ").first.map(String.init) ?? ""
+        return first.isEmpty ? greeting : "\(greeting), \(first)"
+    }
+
+    private var homeQuote: String {
+        homeQuotes[abs(greetingSeed * 7 + 3) % homeQuotes.count]
     }
 
     var body: some View {
@@ -234,7 +274,7 @@ struct HomeTabView: View {
             VStack(alignment: .leading, spacing: 22) {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(spacing: 10) {
-                        VenomMarkView(style: library.iconStyle, themeColor: library.theme.color, size: 38)
+                        VenomMarkView(style: library.iconStyle, themeColor: library.theme.color, size: 44)
 
                         Button(action: onOpenReplay) {
                             HStack(spacing: 4) {
@@ -286,7 +326,7 @@ struct HomeTabView: View {
                             .tracking(-0.5)
                             .foregroundColor(.white)
                             .shadow(color: library.theme.color.opacity(0.35), radius: 14, y: 2)
-                        Text("Sing like nobody's listening. Someone probably is.")
+                        Text(homeQuote)
                             .font(.system(size: 14, weight: .regular))
                             .foregroundColor(.white.opacity(0.68))
                     }
@@ -297,32 +337,7 @@ struct HomeTabView: View {
                 .padding(.bottom, 128)
 
                 if library.session == nil {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("VENOM × ACCOUNT")
-                            .font(.system(size: 10, weight: .bold, design: .monospaced))
-                            .tracking(1.6)
-                            .foregroundColor(.white.opacity(0.62))
-                        Text("Sign in to Venom")
-                            .font(.system(size: 20, weight: .bold))
-                            .foregroundColor(.white)
-                        Button(action: onOpenSettings) {
-                            HStack(spacing: 8) {
-                                Image(systemName: "person.crop.circle.fill")
-                                    .font(.system(size: 16))
-                                Text("Sign in with Venom")
-                                    .font(.system(size: 14, weight: .bold))
-                            }
-                            .foregroundColor(.black)
-                            .padding(.horizontal, 18)
-                            .padding(.vertical, 10)
-                            .background(Color.white)
-                            .clipShape(Capsule())
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(18)
-                    .liquidGlass(enabled: library.liquidGlass, cornerRadius: 22, tint: library.theme.color)
-                    .padding(.horizontal, 18)
+                    signInBanner
                 }
 
                 topPicksCarousel
@@ -390,6 +405,58 @@ struct HomeTabView: View {
         }
         .refreshable { await loadHome() }
         .task { if sections.isEmpty { await loadHome() } }
+    }
+
+    private var signInBanner: some View {
+        Button(action: onOpenSettings) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("VENOM × YOUTUBE MUSIC")
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .tracking(1.4)
+                    .foregroundColor(.white.opacity(0.55))
+                Text("Sign in to YouTube Music")
+                    .font(.system(size: 21, weight: .heavy))
+                    .foregroundColor(.white)
+                    .padding(.top, 6)
+                HStack(spacing: 8) {
+                    GoogleGMark(size: 18)
+                    Text("Sign in with Google")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundColor(.black)
+                }
+                .padding(.leading, 16)
+                .padding(.trailing, 20)
+                .padding(.vertical, 10)
+                .background(Color.white)
+                .clipShape(Capsule())
+                .padding(.top, 16)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 18)
+            .background(
+                ZStack {
+                    LinearGradient(
+                        colors: [Color(red: 0.10, green: 0.09, blue: 0.11), Color(red: 0.05, green: 0.05, blue: 0.06)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                    RadialGradient(
+                        colors: [library.theme.color.opacity(0.55), library.theme.color.opacity(0.10), .clear],
+                        center: UnitPoint(x: 0.95, y: 0),
+                        startRadius: 10,
+                        endRadius: 320
+                    )
+                }
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .stroke(Color.white.opacity(0.10), lineWidth: 0.7)
+            )
+        }
+        .buttonStyle(PressScaleButtonStyle())
+        .padding(.horizontal, 18)
     }
 
     private var topPicksCarousel: some View {
@@ -1239,11 +1306,18 @@ struct SearchTabView: View {
 
     @State private var query = ""
     @State private var filter = "all"
+    @State private var source = 0
     @State private var suggestions: [String] = []
     @State private var results: [VenomTrack] = []
     @State private var searching = false
     @State private var submitted = false
     @State private var searchTask: Task<Void, Never>?
+    @State private var programmaticQuery = false
+
+    private struct ResultSection: Identifiable {
+        let id: String
+        let items: [VenomTrack]
+    }
 
     private let filters = [
         ("all", "All"),
@@ -1253,6 +1327,7 @@ struct SearchTabView: View {
         ("artists", "Artists"),
         ("playlists", "Playlists"),
     ]
+    private let sources = ["YouTube", "Library", "Addons"]
     private let quickMoods: [(String, String, Color, Color)] = [
         ("Chill", "chill lofi beats", Color(red: 0.40, green: 0.52, blue: 0.72), Color(red: 0.16, green: 0.22, blue: 0.34)),
         ("Workout", "workout hip hop gym", Color(red: 0.80, green: 0.40, blue: 0.14), Color(red: 0.26, green: 0.12, blue: 0.04)),
@@ -1262,27 +1337,93 @@ struct SearchTabView: View {
         ("Pop", "global pop hits 2026", Color(red: 0.14, green: 0.64, blue: 0.54), Color(red: 0.05, green: 0.22, blue: 0.20)),
     ]
 
+    private var trimmedQuery: String {
+        query.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var topResult: VenomTrack? {
+        source == 0 && filter == "all" ? results.first : nil
+    }
+
+    private var resultSections: [ResultSection] {
+        let rest = topResult == nil ? results : Array(results.dropFirst())
+        var order: [String] = []
+        var buckets: [String: [VenomTrack]] = [:]
+        for item in rest {
+            let key: String
+            switch (item.type ?? "song").lowercased() {
+            case "song", "local", "video": key = "Songs"
+            case "artist": key = "Artists"
+            case "album": key = "Albums"
+            case "playlist": key = "Playlists"
+            default: key = "More"
+            }
+            if buckets[key] == nil { order.append(key) }
+            buckets[key, default: []].append(item)
+        }
+        return order.map { ResultSection(id: $0, items: buckets[$0] ?? []) }
+    }
+
+    private var libraryMatches: [VenomTrack] {
+        var pool: [VenomTrack] = []
+        pool.append(contentsOf: library.liked)
+        pool.append(contentsOf: library.downloads)
+        pool.append(contentsOf: library.localTracks)
+        pool.append(contentsOf: library.history)
+        for playlist in library.playlists {
+            pool.append(contentsOf: playlist.tracks)
+        }
+        var seen = Set<String>()
+        let unique = pool.filter { seen.insert($0.id).inserted }
+        let needle = trimmedQuery.lowercased()
+        guard !needle.isEmpty else { return unique }
+        return unique.filter {
+            $0.title.lowercased().contains(needle) || $0.artist.lowercased().contains(needle)
+        }
+    }
+
     var body: some View {
         VStack(spacing: 10) {
             searchTopBar
 
-            if submitted && !query.trimmingCharacters(in: .whitespaces).isEmpty {
+            if source == 0 && submitted && !trimmedQuery.isEmpty {
                 filterPillRow
             }
 
-            if query.trimmingCharacters(in: .whitespaces).isEmpty {
+            if trimmedQuery.isEmpty {
+                sourceSwitcher
                 emptySearchScroll
+            } else if source == 2 {
+                addonsEmptyState
+            } else if source == 1 {
+                libraryResultsScroll
             } else if !submitted {
                 typeaheadScroll
             } else if searching {
-                Spacer()
-                ProgressView().tint(library.theme.color)
+                searchSkeleton
                 Spacer()
             } else {
                 submittedResultsScroll
             }
         }
         .padding(.top, 8)
+        .onChange(of: query) { newVal in
+            if programmaticQuery {
+                programmaticQuery = false
+                return
+            }
+            let trimmed = newVal.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.isEmpty {
+                searchTask?.cancel()
+                submitted = false
+                suggestions = []
+                results = []
+                searching = false
+            } else if source == 0 {
+                submitted = false
+                runSearch(immediate: false)
+            }
+        }
     }
 
     private var searchTopBar: some View {
@@ -1291,15 +1432,20 @@ struct SearchTabView: View {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 16, weight: .medium))
                     .foregroundColor(.white.opacity(0.62))
-                TextField("Search", text: $query)
-                    .font(.system(size: 15.5))
-                    .foregroundColor(.white)
-                    .submitLabel(.search)
-                    .onSubmit {
-                        submitted = true
+                TextField(
+                    source == 1 ? "Songs, Artists and Albums" : (source == 2 ? "Search your addons" : "Artists, Songs, Lyrics and More"),
+                    text: $query
+                )
+                .font(.system(size: 15.5))
+                .foregroundColor(.white)
+                .submitLabel(.search)
+                .onSubmit {
+                    submitted = true
+                    if source == 0 {
                         library.recordSearch(query)
                         runSearch(immediate: true)
                     }
+                }
                 if !query.isEmpty {
                     Button {
                         query = ""
@@ -1312,27 +1458,17 @@ struct SearchTabView: View {
                             .foregroundColor(.white.opacity(0.68))
                             .frame(width: 24, height: 24)
                     }
+                    .buttonStyle(.plain)
                 }
                 Image(systemName: "waveform")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(.white.opacity(0.75))
             }
             .padding(.horizontal, 14)
-            .frame(height: 44)
+            .frame(height: 46)
             .background(Color(red: 0.10, green: 0.11, blue: 0.14).opacity(0.92))
             .overlay(Capsule().stroke(Color.white.opacity(0.09), lineWidth: 0.7))
             .clipShape(Capsule())
-            .onChange(of: query) { newVal in
-                let trimmed = newVal.trimmingCharacters(in: .whitespacesAndNewlines)
-                if trimmed.isEmpty {
-                    submitted = false
-                    suggestions = []
-                    results = []
-                } else {
-                    submitted = false
-                    runSearch(immediate: false)
-                }
-            }
 
             CompactTopActionsPill(
                 accent: library.theme.color,
@@ -1344,29 +1480,63 @@ struct SearchTabView: View {
         .padding(.horizontal, 16)
     }
 
-    private var filterPillRow: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(filters, id: \.0) { key, label in
-                    let active = filter == key
-                    Button {
-                        filter = key
-                        runSearch(immediate: true)
-                    } label: {
-                        Text(label)
-                            .font(.system(size: 13.5, weight: active ? .semibold : .medium))
-                            .foregroundColor(active ? .white : .white.opacity(0.68))
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 8)
-                            .background(active ? Color.white.opacity(0.16) : Color.clear)
-                            .clipShape(Capsule())
+    private var sourceSwitcher: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(sources.enumerated()), id: \.offset) { idx, label in
+                Button {
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
+                        source = idx
                     }
+                    suggestions = []
+                    results = []
+                    submitted = false
+                    searching = false
+                    if idx == 0 && !trimmedQuery.isEmpty {
+                        searchFor(trimmedQuery)
+                    }
+                } label: {
+                    Text(label)
+                        .font(.system(size: 13.5, weight: idx == source ? .semibold : .medium))
+                        .foregroundColor(idx == source ? .white : .white.opacity(0.66))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 34)
+                        .background(
+                            Capsule().fill(idx == source ? Color.white.opacity(0.16) : Color.clear)
+                        )
                 }
+                .buttonStyle(.plain)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 4)
         }
-        .background(Color.white.opacity(0.05))
+        .padding(4)
+        .background(Color.white.opacity(0.07))
+        .clipShape(Capsule())
+        .padding(.horizontal, 16)
+    }
+
+    private var filterPillRow: some View {
+        HStack(spacing: 0) {
+            ForEach(filters, id: \.0) { key, label in
+                Button {
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
+                        filter = key
+                    }
+                    runSearch(immediate: true)
+                } label: {
+                    Text(label)
+                        .font(.system(size: 12.5, weight: filter == key ? .semibold : .medium))
+                        .foregroundColor(filter == key ? .white : .white.opacity(0.66))
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 32)
+                        .background(
+                            Capsule().fill(filter == key ? Color.white.opacity(0.18) : Color.clear)
+                        )
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(4)
+        .background(Color.white.opacity(0.07))
         .clipShape(Capsule())
         .padding(.horizontal, 16)
     }
@@ -1375,7 +1545,7 @@ struct SearchTabView: View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 18) {
                 if !library.searchHistory.isEmpty {
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 2) {
                         HStack {
                             Text("Recent searches")
                                 .font(.system(size: 20, weight: .bold))
@@ -1391,36 +1561,50 @@ struct SearchTabView: View {
                         .padding(.top, 6)
 
                         ForEach(library.searchHistory, id: \.self) { term in
-                            Button {
-                                query = term
-                                submitted = true
-                                runSearch(immediate: true)
-                            } label: {
-                                HStack(spacing: 14) {
-                                    Image(systemName: "clock.arrow.circlepath")
-                                        .font(.system(size: 16))
-                                        .foregroundColor(VenomPalette.onSurfaceVariant)
-                                    Text(term)
-                                        .font(.system(size: 15.5, weight: .medium))
-                                        .foregroundColor(.white)
-                                        .lineLimit(1)
-                                    Spacer()
-                                    Image(systemName: "arrow.up.left")
-                                        .font(.system(size: 14))
-                                        .foregroundColor(VenomPalette.onSurfaceVariant)
+                            HStack(spacing: 10) {
+                                Button {
+                                    programmaticQuery = true
+                                    query = term
+                                    submitted = true
+                                    library.recordSearch(term)
+                                    searchFor(term)
+                                } label: {
+                                    HStack(spacing: 14) {
+                                        Image(systemName: "clock.arrow.circlepath")
+                                            .font(.system(size: 16))
+                                            .foregroundColor(VenomPalette.onSurfaceVariant)
+                                        Text(term)
+                                            .font(.system(size: 15.5, weight: .medium))
+                                            .foregroundColor(.white)
+                                            .lineLimit(1)
+                                        Spacer(minLength: 6)
+                                    }
+                                    .contentShape(Rectangle())
                                 }
-                                .padding(.horizontal, 18)
-                                .padding(.vertical, 10)
+                                .buttonStyle(.plain)
+
+                                Button {
+                                    library.searchHistory.removeAll { $0 == term }
+                                } label: {
+                                    Image(systemName: "xmark")
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundColor(.white.opacity(0.5))
+                                        .frame(width: 28, height: 28)
+                                }
+                                .buttonStyle(.plain)
                             }
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, 7)
                         }
                     }
                 } else {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Find your sound")
-                            .font(.system(size: 24, weight: .bold))
+                        Text("What do you want to hear?")
+                            .font(.system(size: 26, weight: .bold))
+                            .tracking(-0.4)
                             .foregroundColor(.white)
-                        Text("Search songs, artists, albums and playlists.")
-                            .font(.system(size: 14.5))
+                        Text("Search millions of songs on YouTube Music.")
+                            .font(.system(size: 15))
                             .foregroundColor(VenomPalette.onSurfaceVariant)
                     }
                     .padding(.horizontal, 18)
@@ -1433,26 +1617,110 @@ struct SearchTabView: View {
                         .foregroundColor(.white)
                         .padding(.horizontal, 18)
 
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                         ForEach(quickMoods, id: \.0) { item in
                             Button {
+                                programmaticQuery = true
+                                source = 0
                                 query = item.1
                                 submitted = true
-                                runSearch(immediate: true)
+                                searchFor(item.1)
                             } label: {
                                 ZStack(alignment: .bottomLeading) {
                                     LinearGradient(colors: [item.2, item.3], startPoint: .topLeading, endPoint: .bottomTrailing)
+                                    LinearGradient(colors: [.clear, Color.black.opacity(0.5)], startPoint: .center, endPoint: .bottom)
                                     Text(item.0)
-                                        .font(.system(size: 16, weight: .bold))
+                                        .font(.system(size: 15, weight: .bold))
                                         .foregroundColor(.white)
-                                        .padding(14)
+                                        .lineLimit(2)
+                                        .shadow(color: .black.opacity(0.35), radius: 6, y: 1)
+                                        .padding(.horizontal, 14)
+                                        .padding(.vertical, 12)
                                 }
-                                .frame(height: 82)
-                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                .aspectRatio(1.72, contentMode: .fit)
+                                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                             }
+                            .buttonStyle(PressScaleButtonStyle())
                         }
                     }
                     .padding(.horizontal, 18)
+                }
+            }
+            .padding(.bottom, audio.currentTrack == nil ? 96 : 168)
+        }
+    }
+
+    private var searchSkeleton: some View {
+        VStack(spacing: 12) {
+            ForEach(0..<6, id: \.self) { _ in
+                HStack(spacing: 14) {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color.white.opacity(0.07))
+                        .frame(width: 52, height: 52)
+                    VStack(alignment: .leading, spacing: 7) {
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .fill(Color.white.opacity(0.07))
+                            .frame(width: 172, height: 11)
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .fill(Color.white.opacity(0.05))
+                            .frame(width: 104, height: 9)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 18)
+            }
+        }
+        .modifier(ShimmerPulse())
+        .padding(.top, 6)
+    }
+
+    private var addonsEmptyState: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "puzzlepiece.extension")
+                .font(.system(size: 26, weight: .medium))
+                .foregroundColor(.white.opacity(0.4))
+            Text("Addon sources are not available on iOS yet")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundColor(.white.opacity(0.82))
+                .multilineTextAlignment(.center)
+            Text("Search YouTube or your library instead.")
+                .font(.system(size: 13.5))
+                .foregroundColor(VenomPalette.onSurfaceVariant)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.horizontal, 30)
+    }
+
+    private var libraryResultsScroll: some View {
+        let matches = libraryMatches
+        return ScrollView(showsIndicators: false) {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                if matches.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Nothing in your library")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundColor(.white)
+                        Text("Songs, albums and playlists you save appear here.")
+                            .font(.system(size: 14))
+                            .foregroundColor(VenomPalette.onSurfaceVariant)
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.top, 18)
+                } else {
+                    ForEach(Array(matches.enumerated()), id: \.element.id) { idx, item in
+                        SearchCleanRow(item: item) {
+                            if item.isSong {
+                                audio.play(track: item, inQueue: matches.filter { $0.isSong })
+                            } else {
+                                onOpenCollection(item)
+                            }
+                        }
+                        if idx < matches.count - 1 {
+                            Divider()
+                                .background(Color.white.opacity(0.08))
+                                .padding(.leading, 84)
+                        }
+                    }
                 }
             }
             .padding(.bottom, audio.currentTrack == nil ? 96 : 168)
@@ -1465,10 +1733,11 @@ struct SearchTabView: View {
                 ForEach(suggestions, id: \.self) { term in
                     HStack(spacing: 14) {
                         Button {
+                            programmaticQuery = true
                             query = term
                             submitted = true
                             library.recordSearch(term)
-                            runSearch(immediate: true)
+                            searchFor(term)
                         } label: {
                             HStack(spacing: 14) {
                                 Image(systemName: "magnifyingglass")
@@ -1480,7 +1749,10 @@ struct SearchTabView: View {
                                     .lineLimit(1)
                                 Spacer()
                             }
+                            .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
+
                         Button {
                             query = term
                         } label: {
@@ -1489,6 +1761,7 @@ struct SearchTabView: View {
                                 .foregroundColor(.white.opacity(0.55))
                                 .frame(width: 34, height: 34)
                         }
+                        .buttonStyle(.plain)
                     }
                     .padding(.horizontal, 18)
                     .padding(.vertical, 7)
@@ -1517,11 +1790,9 @@ struct SearchTabView: View {
     }
 
     private var submittedResultsScroll: some View {
-        let topItem = filter == "all" ? results.first : nil
-        let listItems = topItem != nil ? Array(results.dropFirst()) : results
-        return ScrollView(showsIndicators: false) {
+        ScrollView(showsIndicators: false) {
             LazyVStack(alignment: .leading, spacing: 0) {
-                if let top = topItem {
+                if let top = topResult {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("Top result")
                             .font(.system(size: 13.5, weight: .semibold))
@@ -1566,6 +1837,7 @@ struct SearchTabView: View {
                                     .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 0.8))
                                     .clipShape(Capsule())
                             }
+                            .buttonStyle(.plain)
 
                             Button {
                                 audio.addToQueue(top)
@@ -1579,34 +1851,36 @@ struct SearchTabView: View {
                                     .overlay(Capsule().stroke(Color.white.opacity(0.16), lineWidth: 0.8))
                                     .clipShape(Capsule())
                             }
+                            .buttonStyle(.plain)
                         }
                     }
                     .padding(.horizontal, 18)
                     .padding(.top, 10)
-                    .padding(.bottom, 16)
-
-                    if !listItems.isEmpty {
-                        Text("Songs")
-                            .font(.system(size: 17, weight: .bold))
-                            .foregroundColor(.white)
-                            .padding(.horizontal, 18)
-                            .padding(.bottom, 6)
-                    }
+                    .padding(.bottom, 10)
                 }
 
-                ForEach(Array(listItems.enumerated()), id: \.element.id) { idx, item in
-                    SearchCleanRow(item: item, showMore: true) {
-                        library.recordSearch(query)
-                        if item.isSong {
-                            audio.play(track: item, inQueue: results.filter { $0.isSong })
-                        } else {
-                            onOpenCollection(item)
+                ForEach(resultSections) { section in
+                    Text(section.id)
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 18)
+                        .padding(.top, 14)
+                        .padding(.bottom, 6)
+
+                    ForEach(Array(section.items.enumerated()), id: \.element.id) { idx, item in
+                        SearchCleanRow(item: item, showMore: true) {
+                            library.recordSearch(query)
+                            if item.isSong {
+                                audio.play(track: item, inQueue: results.filter { $0.isSong })
+                            } else {
+                                onOpenCollection(item)
+                            }
                         }
-                    }
-                    if idx < listItems.count - 1 {
-                        Divider()
-                            .background(Color.white.opacity(0.08))
-                            .padding(.leading, 84)
+                        if idx < section.items.count - 1 {
+                            Divider()
+                                .background(Color.white.opacity(0.08))
+                                .padding(.leading, 84)
+                        }
                     }
                 }
             }
@@ -1614,10 +1888,37 @@ struct SearchTabView: View {
         }
     }
 
-    private func runSearch(immediate: Bool) {
+    private func searchFor(_ term: String) {
         searchTask?.cancel()
-        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard term.count >= 2 else { results = []; suggestions = []; searching = false; return }
+        let trimmed = term.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count >= 2 else {
+            results = []
+            suggestions = []
+            searching = false
+            return
+        }
+        searching = true
+        searchTask = Task {
+            async let sug = VenomAPI.shared.fetchSuggestions(query: trimmed)
+            async let items = (try? await VenomAPI.shared.search(query: trimmed, type: filter)) ?? []
+            let (s, r) = await (sug, items)
+            if Task.isCancelled { return }
+            suggestions = s
+            results = r
+            searching = false
+        }
+    }
+
+    private func runSearch(immediate: Bool) {
+        guard source == 0 else { return }
+        searchTask?.cancel()
+        let term = trimmedQuery
+        guard term.count >= 2 else {
+            results = []
+            suggestions = []
+            searching = false
+            return
+        }
         searchTask = Task {
             if !immediate { try? await Task.sleep(nanoseconds: 240_000_000) }
             if Task.isCancelled { return }
@@ -1630,6 +1931,20 @@ struct SearchTabView: View {
             results = r
             searching = false
         }
+    }
+}
+
+private struct ShimmerPulse: ViewModifier {
+    @State private var dim = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(dim ? 0.5 : 1)
+            .onAppear {
+                withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) {
+                    dim = true
+                }
+            }
     }
 }
 
