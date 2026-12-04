@@ -1395,11 +1395,19 @@ private extension View {
 }
 
 private struct OnboardingPill: View {
+    @EnvironmentObject var library: LibraryStore
+
     let label: String
     var primary: Bool = true
     var enabled: Bool = true
     var leading: AnyView? = nil
     let action: () -> Void
+
+    private var themed: Bool { library.theme != .venom }
+    private var fill: Color {
+        guard primary else { return Color.white.opacity(0.16) }
+        return themed ? library.theme.color : .white
+    }
 
     var body: some View {
         Button(action: action) {
@@ -1412,7 +1420,7 @@ private struct OnboardingPill: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: 56)
-            .background(primary ? OnboardingColors.pill : Color.white.opacity(0.16))
+            .background(fill)
             .clipShape(Capsule())
             .opacity(enabled ? 1 : 0.4)
         }

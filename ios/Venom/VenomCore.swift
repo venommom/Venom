@@ -15,11 +15,11 @@ enum VenomPalette {
 }
 
 enum VenomTheme: String, CaseIterable, Identifiable {
-    case space = "Space"
     case venom = "Venom"
     case vice = "Vice"
     case doom = "Doom"
     case winter = "Winter"
+    case space = "Space"
 
     var id: String { rawValue }
 
