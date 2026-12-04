@@ -1672,15 +1672,16 @@ struct SearchTabView: View {
 
     private var searchTopBar: some View {
         HStack(spacing: 10) {
-            HStack(spacing: 8) {
+            HStack(spacing: 4) {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 16, weight: .medium))
-                    .foregroundColor(.white.opacity(0.62))
+                    .font(.system(size: 18, weight: .medium))
+                    .foregroundColor(VenomPalette.onSurfaceVariant)
+                    .frame(width: 32, height: 32)
                 TextField(
                     source == 1 ? "Songs, Artists and Albums" : (source == 2 ? "Search your addons" : "Artists, Songs, Lyrics and More"),
                     text: $query
                 )
-                .font(.system(size: 15.5))
+                .font(AType.bodyLarge)
                 .foregroundColor(.white)
                 .submitLabel(.search)
                 .onSubmit {
@@ -1698,21 +1699,22 @@ struct SearchTabView: View {
                         submitted = false
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundColor(.white.opacity(0.68))
-                            .frame(width: 24, height: 24)
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundColor(VenomPalette.onSurfaceVariant)
+                            .frame(width: 28, height: 28)
                     }
                     .buttonStyle(.plain)
                 }
                 Image(systemName: "waveform")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundColor(.white.opacity(0.75))
+                    .padding(.trailing, 4)
             }
-            .padding(.horizontal, 14)
+            .padding(.leading, 8)
+            .padding(.trailing, 12)
             .frame(height: 46)
-            .background(Color(red: 0.10, green: 0.11, blue: 0.14).opacity(0.92))
-            .overlay(Capsule().stroke(Color.white.opacity(0.09), lineWidth: 0.7))
-            .clipShape(Capsule())
+            .background(VenomPalette.surfaceVariant)
+            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
 
             CompactTopActionsPill(
                 accent: library.theme.color,
@@ -1740,21 +1742,21 @@ struct SearchTabView: View {
                     }
                 } label: {
                     Text(label)
-                        .font(.system(size: 13.5, weight: idx == source ? .semibold : .medium))
+                        .font(AType.labelMedium)
                         .foregroundColor(idx == source ? .white : .white.opacity(0.66))
                         .frame(maxWidth: .infinity)
-                        .frame(height: 34)
+                        .frame(height: 32)
                         .background(
-                            Capsule().fill(idx == source ? Color.white.opacity(0.16) : Color.clear)
+                            Capsule().fill(idx == source ? library.theme.color.opacity(0.30) : Color.clear)
                         )
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(4)
-        .background(Color.white.opacity(0.07))
+        .padding(3)
+        .background(VenomPalette.surfaceVariant.opacity(0.85))
         .clipShape(Capsule())
-        .padding(.horizontal, 16)
+        .padding(.horizontal, AMetric.gutter)
     }
 
     private var filterPillRow: some View {
@@ -1767,22 +1769,22 @@ struct SearchTabView: View {
                     runSearch(immediate: true)
                 } label: {
                     Text(label)
-                        .font(.system(size: 12.5, weight: filter == key ? .semibold : .medium))
+                        .font(AType.labelMedium)
                         .foregroundColor(filter == key ? .white : .white.opacity(0.66))
                         .lineLimit(1)
                         .frame(maxWidth: .infinity)
                         .frame(height: 32)
                         .background(
-                            Capsule().fill(filter == key ? Color.white.opacity(0.18) : Color.clear)
+                            Capsule().fill(filter == key ? library.theme.color.opacity(0.30) : Color.clear)
                         )
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(4)
-        .background(Color.white.opacity(0.07))
+        .padding(3)
+        .background(VenomPalette.surfaceVariant.opacity(0.85))
         .clipShape(Capsule())
-        .padding(.horizontal, 16)
+        .padding(.horizontal, AMetric.gutter)
     }
 
     private var emptySearchScroll: some View {
