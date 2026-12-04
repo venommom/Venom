@@ -428,7 +428,7 @@ struct HomeTabView: View {
                 let columnWidth = min(geo.size.width * 0.88, 400)
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(alignment: .top, spacing: 12) {
-                        ForEach(Array(library.history.prefix(24).chunked(4).enumerated()), id: \.offset) { _, column in
+                        ForEach(Array(library.history.prefix(24).achunked(4).enumerated()), id: \.offset) { _, column in
                             VStack(spacing: 0) {
                                 ForEach(column) { item in
                                     recentRow(item, queue: library.history)
