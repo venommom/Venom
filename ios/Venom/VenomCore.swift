@@ -325,6 +325,9 @@ final class LibraryStore: ObservableObject {
     @Published var onboardingCompleted: Bool = false {
         didSet { UserDefaults.standard.set(onboardingCompleted, forKey: onboardKey) }
     }
+    @Published var autoPlayRelated: Bool = true {
+        didSet { UserDefaults.standard.set(autoPlayRelated, forKey: autoPlayKey) }
+    }
 
     private let likedKey = "venom_ios_liked_v1"
     private let historyKey = "venom_ios_history_v1"
@@ -339,6 +342,7 @@ final class LibraryStore: ObservableObject {
     private let glassKey = "venom_ios_glass_v1"
     private let nameKey = "venom_ios_name_v1"
     private let onboardKey = "venom_ios_onboard_v1"
+    private let autoPlayKey = "venom_ios_autoplay_v1"
     private let eqKey = "venom_ios_eq_v1"
     private let crossfadeKey = "venom_ios_crossfade_v1"
 
@@ -370,6 +374,7 @@ final class LibraryStore: ObservableObject {
         if UserDefaults.standard.object(forKey: glassKey) != nil { liquidGlass = UserDefaults.standard.bool(forKey: glassKey) }
         displayName = UserDefaults.standard.string(forKey: nameKey) ?? ""
         onboardingCompleted = UserDefaults.standard.bool(forKey: onboardKey)
+        if UserDefaults.standard.object(forKey: autoPlayKey) != nil { autoPlayRelated = UserDefaults.standard.bool(forKey: autoPlayKey) }
         if let e = UserDefaults.standard.string(forKey: eqKey), let parsed = EQPreset(rawValue: e) {
             eqPreset = parsed
             eqBands = parsed.bands
@@ -422,6 +427,24 @@ final class LibraryStore: ObservableObject {
         }
         downloads.removeAll { $0.id == track.id }
         saveJSON(downloads, key: downloadsKey)
+    }
+
+    func clearDownloads() {
+        for t in downloads {
+            if let url = localFileURL(for: t) { try? FileManager.default.removeItem(at: url) }
+        }
+        downloads = []
+        saveJSON(downloads, key: downloadsKey)
+    }
+
+    var downloadsSizeMB: Double {
+        let total = downloads.reduce(Int64(0)) { acc, t in
+            guard let u = localFileURL(for: t),
+                  let attrs = try? FileManager.default.attributesOfItem(atPath: u.path),
+                  let sz = attrs[.size] as? Int64 else { return acc }
+            return acc + sz
+        }
+        return Double(total) / 1_048_576.0
     }
 
     func importLocalAudio(urls: [URL]) {
@@ -964,6 +987,25 @@ final class AudioEngine: ObservableObject {
         guard index >= 0 && index < queue.count else { return }
         currentIndex = index
         startCurrentTrack()
+    }
+
+    func playNext(_ track: VenomTrack) {
+        guard track.isSong else { return }
+        if queue.isEmpty || currentIndex < 0 {
+            play(track: track)
+            return
+        }
+        let insertIdx = min(currentIndex + 1, queue.count)
+        queue.insert(track, at: insertIdx)
+    }
+
+    func addToQueue(_ track: VenomTrack) {
+        guard track.isSong else { return }
+        if queue.isEmpty || currentIndex < 0 {
+            play(track: track)
+            return
+        }
+        queue.append(track)
     }
 
     private func startCurrentTrack() {

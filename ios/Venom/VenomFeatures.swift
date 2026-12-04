@@ -1049,4 +1049,291 @@ struct OnboardingView: View {
     }
 }
 
+struct LyricsShareSheet: View {
+    @EnvironmentObject var audio: AudioEngine
+    @EnvironmentObject var library: LibraryStore
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var selectedIndices: [Int] = []
+    @State private var renderedImage: UIImage?
+
+    private var selectedLines: [String] {
+        selectedIndices.sorted().compactMap { idx in
+            guard idx >= 0 && idx < audio.syncedLyrics.count else { return nil }
+            return audio.syncedLyrics[idx].text
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 16) {
+                shareCardView
+                    .padding(.horizontal, 20)
+                    .padding(.top, 8)
+
+                if !audio.syncedLyrics.isEmpty {
+                    Text("Tap up to 4 lyric lines to include")
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundColor(VenomPalette.onSurfaceVariant)
+
+                    List {
+                        ForEach(Array(audio.syncedLyrics.enumerated()), id: \.element.id) { idx, line in
+                            let isPicked = selectedIndices.contains(idx)
+                            Button {
+                                if isPicked {
+                                    selectedIndices.removeAll { $0 == idx }
+                                } else if selectedIndices.count < 4 {
+                                    selectedIndices.append(idx)
+                                }
+                                renderCard()
+                            } label: {
+                                HStack {
+                                    Text(line.text)
+                                        .font(.system(size: 14, weight: isPicked ? .bold : .regular))
+                                        .foregroundColor(isPicked ? library.theme.color : .white)
+                                    Spacer()
+                                    if isPicked {
+                                        Image(systemName: "checkmark.circle.fill").foregroundColor(library.theme.color)
+                                    }
+                                }
+                            }
+                            .listRowBackground(VenomPalette.surface)
+                        }
+                    }
+                    .scrollContentBackground(.hidden)
+                }
+
+                if let img = renderedImage {
+                    ShareLink(
+                        item: Image(uiImage: img),
+                        preview: SharePreview(audio.currentTrack?.title ?? "Venom Lyrics", image: Image(uiImage: img))
+                    ) {
+                        Label("Share Lyrics Card", systemImage: "square.and.arrow.up")
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundColor(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 13)
+                            .background(library.theme.color)
+                            .clipShape(Capsule())
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 12)
+                }
+            }
+            .background(Color.black.ignoresSafeArea())
+            .navigationTitle("Share Lyrics")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }.foregroundColor(library.theme.color)
+                }
+            }
+            .onAppear {
+                if selectedIndices.isEmpty, let active = audio.activeLyricIndex() {
+                    selectedIndices = [active]
+                }
+                renderCard()
+            }
+        }
+    }
+
+    private var shareCardView: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                ArtworkImage(url: audio.currentTrack?.coverURL, cornerRadius: 8)
+                    .frame(width: 42, height: 42)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(audio.currentTrack?.title ?? "Venom")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                    Text(audio.currentTrack?.displayArtist ?? "")
+                        .font(.system(size: 12.5))
+                        .foregroundColor(.white.opacity(0.72))
+                        .lineLimit(1)
+                }
+                Spacer()
+                Image("VenomLogo")
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 24, height: 24)
+                    .clipShape(Circle())
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                let lines = selectedLines.isEmpty ? ["Listening on Venom"] : selectedLines
+                ForEach(lines, id: \.self) { line in
+                    Text(line)
+                        .font(.system(size: 20, weight: .heavy))
+                        .foregroundColor(.white)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            HStack {
+                Text("VENOM MUSIC")
+                    .font(.system(size: 10, weight: .bold).monospaced())
+                    .tracking(1.6)
+                    .foregroundColor(.white.opacity(0.6))
+                Spacer()
+                Text("venom.mom")
+                    .font(.system(size: 10, weight: .semibold).monospaced())
+                    .foregroundColor(.white.opacity(0.5))
+            }
+        }
+        .padding(20)
+        .background(
+            LinearGradient(
+                colors: [library.theme.color.opacity(0.75), library.theme.backdropColors[0], Color.black],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.white.opacity(0.18), lineWidth: 1))
+    }
+
+    @MainActor
+    private func renderCard() {
+        let renderer = ImageRenderer(content: shareCardView.frame(width: 360))
+        renderer.scale = 3.0
+        renderedImage = renderer.uiImage
+    }
+}
+
+struct PlaylistPickerSheet: View {
+    @EnvironmentObject var library: LibraryStore
+    @Environment(\.dismiss) private var dismiss
+
+    let track: VenomTrack
+    @State private var newName = ""
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 14) {
+                HStack(spacing: 10) {
+                    TextField("New playlist name...", text: $newName)
+                        .padding(12)
+                        .background(VenomPalette.surfaceVariant)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .foregroundColor(.white)
+                    Button("Create") {
+                        library.createPlaylist(name: newName)
+                        if let first = library.playlists.first {
+                            library.addTrack(track, to: first.id)
+                        }
+                        newName = ""
+                        dismiss()
+                    }
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+                    .background(library.theme.color)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                .padding(.horizontal, 18)
+                .padding(.top, 10)
+
+                List {
+                    ForEach(library.playlists) { pl in
+                        Button {
+                            library.addTrack(track, to: pl.id)
+                            dismiss()
+                        } label: {
+                            HStack {
+                                Text(pl.name).font(.system(size: 15, weight: .semibold)).foregroundColor(.white)
+                                Spacer()
+                                Text("\(pl.tracks.count) tracks").font(.system(size: 12.5)).foregroundColor(VenomPalette.onSurfaceVariant)
+                            }
+                        }
+                        .listRowBackground(VenomPalette.surface)
+                    }
+                }
+                .scrollContentBackground(.hidden)
+            }
+            .background(Color.black.ignoresSafeArea())
+            .navigationTitle("Add to Playlist")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }.foregroundColor(library.theme.color)
+                }
+            }
+        }
+    }
+}
+
+struct DownloadManagerSheet: View {
+    @EnvironmentObject var library: LibraryStore
+    @EnvironmentObject var audio: AudioEngine
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 14) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("\(library.downloads.count) Offline Tracks")
+                            .font(.system(size: 17, weight: .bold))
+                            .foregroundColor(.white)
+                        Text(String(format: "%.1f MB stored on iPhone", library.downloadsSizeMB))
+                            .font(.system(size: 13))
+                            .foregroundColor(VenomPalette.onSurfaceVariant)
+                    }
+                    Spacer()
+                    if !library.downloads.isEmpty {
+                        Button("Clear All") { library.clearDownloads() }
+                            .font(.system(size: 13.5, weight: .semibold))
+                            .foregroundColor(.red)
+                    }
+                }
+                .padding(16)
+                .liquidGlass(enabled: library.liquidGlass, cornerRadius: 16, tint: library.theme.color)
+                .padding(.horizontal, 18)
+                .padding(.top, 8)
+
+                if library.downloads.isEmpty {
+                    Spacer()
+                    Text("No downloaded tracks yet.")
+                        .font(.system(size: 14.5))
+                        .foregroundColor(VenomPalette.onSurfaceVariant)
+                    Spacer()
+                } else {
+                    List {
+                        ForEach(library.downloads) { track in
+                            HStack(spacing: 12) {
+                                ArtworkImage(url: track.coverURL, cornerRadius: 8).frame(width: 44, height: 44)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(track.title).font(.system(size: 14.5, weight: .semibold)).foregroundColor(.white).lineLimit(1)
+                                    Text(track.displayArtist).font(.system(size: 12.5)).foregroundColor(VenomPalette.onSurfaceVariant).lineLimit(1)
+                                }
+                                Spacer()
+                                Button { audio.play(track: track, inQueue: library.downloads) } label: {
+                                    Image(systemName: "play.fill").foregroundColor(library.theme.color)
+                                }
+                                Button { library.removeDownload(track) } label: {
+                                    Image(systemName: "trash").foregroundColor(.red.opacity(0.85))
+                                }
+                            }
+                            .listRowBackground(VenomPalette.surface)
+                        }
+                    }
+                    .scrollContentBackground(.hidden)
+                }
+            }
+            .background(Color.black.ignoresSafeArea())
+            .navigationTitle("Downloads")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }.foregroundColor(library.theme.color)
+                }
+            }
+        }
+    }
+}
+
+
 

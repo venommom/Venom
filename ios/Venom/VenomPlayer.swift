@@ -146,6 +146,8 @@ struct NowPlayingView: View {
     @State private var showLyrics = false
     @State private var showQueue = false
     @State private var showEQ = false
+    @State private var showLyricsShare = false
+    @State private var showPlaylistPicker = false
     @State private var isDragging = false
     @State private var dragTime: Double = 0
 
@@ -277,6 +279,18 @@ struct NowPlayingView: View {
                 .environmentObject(library)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showLyricsShare) {
+            LyricsShareSheet()
+                .environmentObject(audio)
+                .environmentObject(library)
+        }
+        .sheet(isPresented: $showPlaylistPicker) {
+            if let track = audio.currentTrack {
+                PlaylistPickerSheet(track: track)
+                    .environmentObject(library)
+                    .presentationDetents([.medium])
+            }
         }
     }
 
@@ -457,6 +471,24 @@ struct NowPlayingView: View {
 
             Spacer()
 
+            Button { showLyricsShare = true } label: {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundColor(.white.opacity(0.7))
+                    .frame(width: 38, height: 38)
+            }
+
+            Spacer()
+
+            Button { showPlaylistPicker = true } label: {
+                Image(systemName: "text.badge.plus")
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundColor(.white.opacity(0.7))
+                    .frame(width: 38, height: 38)
+            }
+
+            Spacer()
+
             Button { showQueue = true } label: {
                 Image(systemName: "list.bullet")
                     .font(.system(size: 20, weight: .semibold))
@@ -529,6 +561,7 @@ struct SettingsSheet: View {
     @State private var showParty = false
     @State private var showReplay = false
     @State private var showEQ = false
+    @State private var showDownloads = false
 
     var body: some View {
         NavigationStack {
@@ -555,6 +588,15 @@ struct SettingsSheet: View {
                         Divider().background(VenomPalette.outline)
                         settingsRow(icon: "slider.vertical.3", title: "Audio & Equalizer", subtitle: "\(library.eqPreset.rawValue) • Crossfade \(Int(library.crossfadeSeconds))s") {
                             showEQ = true
+                        }
+                        Divider().background(VenomPalette.outline)
+                        settingsRow(icon: "arrow.down.circle.fill", title: "Offline Downloads", subtitle: String(format: "%d tracks • %.1f MB", library.downloads.count, library.downloadsSizeMB)) {
+                            showDownloads = true
+                        }
+                        Divider().background(VenomPalette.outline)
+                        settingsRow(icon: "sparkles", title: "Welcome & Venom Pass", subtitle: "Re-open onboarding setup") {
+                            dismiss()
+                            library.onboardingCompleted = false
                         }
                     }
                     .padding(.horizontal, 14)
@@ -686,7 +728,7 @@ struct SettingsSheet: View {
                         Text("Venom iOS")
                             .font(.system(size: 15, weight: .bold))
                             .foregroundColor(.white)
-                        Text("Version 2.1.61 (Build 61)")
+                        Text("Version 2.1.62 (Build 62)")
                             .font(.system(size: 13))
                             .foregroundColor(VenomPalette.onSurfaceVariant)
                         Text("https://venom.mom/altstore/source.json")
@@ -713,6 +755,7 @@ struct SettingsSheet: View {
             .sheet(isPresented: $showParty) { ListenTogetherSheet().environmentObject(party).environmentObject(library) }
             .sheet(isPresented: $showReplay) { ReplaySheet().environmentObject(library).environmentObject(audio) }
             .sheet(isPresented: $showEQ) { EqualizerSheet().environmentObject(library).environmentObject(audio) }
+            .sheet(isPresented: $showDownloads) { DownloadManagerSheet().environmentObject(library).environmentObject(audio) }
         }
     }
 

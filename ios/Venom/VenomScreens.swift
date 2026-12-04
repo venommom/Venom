@@ -192,7 +192,36 @@ struct HomeTabView: View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 22) {
                 VStack(alignment: .leading, spacing: 14) {
-                    HStack(spacing: 10) {
+                    if library.session == nil {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("VENOM × ACCOUNT")
+                            .font(.system(size: 10, weight: .bold).monospaced())
+                            .tracking(1.6)
+                            .foregroundColor(.white.opacity(0.62))
+                        Text("Sign in to Venom")
+                            .font(.system(size: 20, weight: .bold))
+                            .foregroundColor(.white)
+                        Button(action: onOpenSettings) {
+                            HStack(spacing: 8) {
+                                Image(systemName: "person.crop.circle.fill")
+                                    .font(.system(size: 16))
+                                Text("Sign in with Venom")
+                                    .font(.system(size: 14, weight: .bold))
+                            }
+                            .foregroundColor(.black)
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, 10)
+                            .background(Color.white)
+                            .clipShape(Capsule())
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(18)
+                    .liquidGlass(enabled: library.liquidGlass, cornerRadius: 22, tint: library.theme.color)
+                    .padding(.horizontal, 18)
+                }
+
+                HStack(spacing: 10) {
                         VenomMarkView(style: library.iconStyle, themeColor: library.theme.color, size: 38)
 
                         Button(action: onOpenReplay) {
@@ -245,9 +274,67 @@ struct HomeTabView: View {
                 .padding(.top, 8)
                 .padding(.bottom, 16)
 
+                if library.session == nil {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("VENOM × ACCOUNT")
+                            .font(.system(size: 10, weight: .bold).monospaced())
+                            .tracking(1.6)
+                            .foregroundColor(.white.opacity(0.62))
+                        Text("Sign in to Venom")
+                            .font(.system(size: 20, weight: .bold))
+                            .foregroundColor(.white)
+                        Button(action: onOpenSettings) {
+                            HStack(spacing: 8) {
+                                Image(systemName: "person.crop.circle.fill")
+                                    .font(.system(size: 16))
+                                Text("Sign in with Venom")
+                                    .font(.system(size: 14, weight: .bold))
+                            }
+                            .foregroundColor(.black)
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, 10)
+                            .background(Color.white)
+                            .clipShape(Capsule())
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(18)
+                    .liquidGlass(enabled: library.liquidGlass, cornerRadius: 22, tint: library.theme.color)
+                    .padding(.horizontal, 18)
+                }
+
                 HStack(spacing: 10) {
                     Button(action: onOpenParty) {
-                        HStack(spacing: 10) {
+                        if library.session == nil {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("VENOM × ACCOUNT")
+                            .font(.system(size: 10, weight: .bold).monospaced())
+                            .tracking(1.6)
+                            .foregroundColor(.white.opacity(0.62))
+                        Text("Sign in to Venom")
+                            .font(.system(size: 20, weight: .bold))
+                            .foregroundColor(.white)
+                        Button(action: onOpenSettings) {
+                            HStack(spacing: 8) {
+                                Image(systemName: "person.crop.circle.fill")
+                                    .font(.system(size: 16))
+                                Text("Sign in with Venom")
+                                    .font(.system(size: 14, weight: .bold))
+                            }
+                            .foregroundColor(.black)
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, 10)
+                            .background(Color.white)
+                            .clipShape(Capsule())
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(18)
+                    .liquidGlass(enabled: library.liquidGlass, cornerRadius: 22, tint: library.theme.color)
+                    .padding(.horizontal, 18)
+                }
+
+                HStack(spacing: 10) {
                             Image(systemName: "person.2.wave.2.fill")
                                 .font(.system(size: 16, weight: .bold))
                                 .foregroundColor(library.theme.color)
@@ -262,7 +349,36 @@ struct HomeTabView: View {
                     }
 
                     Button(action: onOpenReplay) {
-                        HStack(spacing: 10) {
+                        if library.session == nil {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("VENOM × ACCOUNT")
+                            .font(.system(size: 10, weight: .bold).monospaced())
+                            .tracking(1.6)
+                            .foregroundColor(.white.opacity(0.62))
+                        Text("Sign in to Venom")
+                            .font(.system(size: 20, weight: .bold))
+                            .foregroundColor(.white)
+                        Button(action: onOpenSettings) {
+                            HStack(spacing: 8) {
+                                Image(systemName: "person.crop.circle.fill")
+                                    .font(.system(size: 16))
+                                Text("Sign in with Venom")
+                                    .font(.system(size: 14, weight: .bold))
+                            }
+                            .foregroundColor(.black)
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, 10)
+                            .background(Color.white)
+                            .clipShape(Capsule())
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(18)
+                    .liquidGlass(enabled: library.liquidGlass, cornerRadius: 22, tint: library.theme.color)
+                    .padding(.horizontal, 18)
+                }
+
+                HStack(spacing: 10) {
                             Image(systemName: "chart.bar.fill")
                                 .font(.system(size: 16, weight: .bold))
                                 .foregroundColor(library.theme.color)
@@ -290,7 +406,36 @@ struct HomeTabView: View {
                                 Button {
                                     audio.play(track: item, inQueue: library.history)
                                 } label: {
-                                    HStack(spacing: 10) {
+                                    if library.session == nil {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("VENOM × ACCOUNT")
+                            .font(.system(size: 10, weight: .bold).monospaced())
+                            .tracking(1.6)
+                            .foregroundColor(.white.opacity(0.62))
+                        Text("Sign in to Venom")
+                            .font(.system(size: 20, weight: .bold))
+                            .foregroundColor(.white)
+                        Button(action: onOpenSettings) {
+                            HStack(spacing: 8) {
+                                Image(systemName: "person.crop.circle.fill")
+                                    .font(.system(size: 16))
+                                Text("Sign in with Venom")
+                                    .font(.system(size: 14, weight: .bold))
+                            }
+                            .foregroundColor(.black)
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, 10)
+                            .background(Color.white)
+                            .clipShape(Capsule())
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(18)
+                    .liquidGlass(enabled: library.liquidGlass, cornerRadius: 22, tint: library.theme.color)
+                    .padding(.horizontal, 18)
+                }
+
+                HStack(spacing: 10) {
                                         ArtworkImage(url: item.coverURL, cornerRadius: 8)
                                             .frame(width: 48, height: 48)
                                         Text(item.title)
@@ -814,11 +959,14 @@ struct SearchTabView: View {
 }
 
 struct TrackRow: View {
+    @EnvironmentObject var audio: AudioEngine
+    @EnvironmentObject var library: LibraryStore
     let item: VenomTrack
     let accent: Color
     let isLiked: Bool
     let onTap: () -> Void
     let onLike: () -> Void
+    @State private var showPlaylistPicker = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -838,14 +986,32 @@ struct TrackRow: View {
                 .foregroundColor(VenomPalette.onSurfaceVariant)
             }
 
-            Spacer(minLength: 8)
+            Spacer(minLength: 6)
 
             if item.isSong {
                 Button(action: onLike) {
                     Image(systemName: isLiked ? "star.fill" : "star")
-                        .font(.system(size: 16))
+                        .font(.system(size: 15))
                         .foregroundColor(isLiked ? accent : VenomPalette.onSurfaceVariant)
-                        .frame(width: 34, height: 34)
+                        .frame(width: 30, height: 30)
+                }
+
+                Menu {
+                    Button { audio.playNext(item) } label: { Label("Play Next", systemImage: "text.insert") }
+                    Button { audio.addToQueue(item) } label: { Label("Add to Queue", systemImage: "text.append") }
+                    Button { showPlaylistPicker = true } label: { Label("Add to Playlist", systemImage: "text.badge.plus") }
+                    if !item.isLocal {
+                        if library.isDownloaded(item) {
+                            Button(role: .destructive) { library.removeDownload(item) } label: { Label("Remove Download", systemImage: "trash") }
+                        } else {
+                            Button { library.downloadTrack(item) } label: { Label("Download Offline", systemImage: "arrow.down.circle") }
+                        }
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundColor(VenomPalette.onSurfaceVariant)
+                        .frame(width: 30, height: 30)
                 }
             } else {
                 Image(systemName: "chevron.right")
@@ -855,10 +1021,14 @@ struct TrackRow: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
-        .background(VenomPalette.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .liquidGlass(enabled: library.liquidGlass, cornerRadius: 14, tint: library.theme.color)
         .contentShape(Rectangle())
         .onTapGesture(perform: onTap)
+        .sheet(isPresented: $showPlaylistPicker) {
+            PlaylistPickerSheet(track: item)
+                .environmentObject(library)
+                .presentationDetents([.medium])
+        }
     }
 }
 
