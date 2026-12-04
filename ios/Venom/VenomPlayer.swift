@@ -562,6 +562,9 @@ struct SettingsSheet: View {
     @State private var showReplay = false
     @State private var showEQ = false
     @State private var showDownloads = false
+    @State private var showDiscord = false
+    @State private var showSpotify = false
+    @State private var showBackup = false
 
     var body: some View {
         NavigationStack {
@@ -592,6 +595,18 @@ struct SettingsSheet: View {
                         Divider().background(VenomPalette.outline)
                         settingsRow(icon: "arrow.down.circle.fill", title: "Offline Downloads", subtitle: String(format: "%d tracks • %.1f MB", library.downloads.count, library.downloadsSizeMB)) {
                             showDownloads = true
+                        }
+                        Divider().background(VenomPalette.outline)
+                        settingsRow(icon: "gamecontroller.fill", title: "Discord RPC", subtitle: library.discordRpcEnabled ? "Enabled" : "Show live track on Discord") {
+                            showDiscord = true
+                        }
+                        Divider().background(VenomPalette.outline)
+                        settingsRow(icon: "square.and.arrow.down.on.square.fill", title: "Spotify Import", subtitle: "Import public Spotify playlists") {
+                            showSpotify = true
+                        }
+                        Divider().background(VenomPalette.outline)
+                        settingsRow(icon: "icloud.and.arrow.up.fill", title: "Backup & Restore", subtitle: "Export or restore via Files / iCloud") {
+                            showBackup = true
                         }
                         Divider().background(VenomPalette.outline)
                         settingsRow(icon: "sparkles", title: "Welcome & Venom Pass", subtitle: "Re-open onboarding setup") {
@@ -756,6 +771,9 @@ struct SettingsSheet: View {
             .sheet(isPresented: $showReplay) { ReplaySheet().environmentObject(library).environmentObject(audio) }
             .sheet(isPresented: $showEQ) { EqualizerSheet().environmentObject(library).environmentObject(audio) }
             .sheet(isPresented: $showDownloads) { DownloadManagerSheet().environmentObject(library).environmentObject(audio) }
+            .sheet(isPresented: $showDiscord) { DiscordSheet().environmentObject(library).environmentObject(audio) }
+            .sheet(isPresented: $showSpotify) { SpotifyImportSheet().environmentObject(library) }
+            .sheet(isPresented: $showBackup) { BackupSheet().environmentObject(library) }
         }
     }
 

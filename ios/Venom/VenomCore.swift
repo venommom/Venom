@@ -328,6 +328,12 @@ final class LibraryStore: ObservableObject {
     @Published var autoPlayRelated: Bool = true {
         didSet { UserDefaults.standard.set(autoPlayRelated, forKey: autoPlayKey) }
     }
+    @Published var discordToken: String = "" {
+        didSet { UserDefaults.standard.set(discordToken, forKey: discordTokenKey) }
+    }
+    @Published var discordRpcEnabled: Bool = false {
+        didSet { UserDefaults.standard.set(discordRpcEnabled, forKey: discordEnabledKey) }
+    }
 
     private let likedKey = "venom_ios_liked_v1"
     private let historyKey = "venom_ios_history_v1"
@@ -343,6 +349,8 @@ final class LibraryStore: ObservableObject {
     private let nameKey = "venom_ios_name_v1"
     private let onboardKey = "venom_ios_onboard_v1"
     private let autoPlayKey = "venom_ios_autoplay_v1"
+    private let discordTokenKey = "venom_ios_discord_token_v1"
+    private let discordEnabledKey = "venom_ios_discord_enabled_v1"
     private let eqKey = "venom_ios_eq_v1"
     private let crossfadeKey = "venom_ios_crossfade_v1"
 
@@ -375,6 +383,8 @@ final class LibraryStore: ObservableObject {
         displayName = UserDefaults.standard.string(forKey: nameKey) ?? ""
         onboardingCompleted = UserDefaults.standard.bool(forKey: onboardKey)
         if UserDefaults.standard.object(forKey: autoPlayKey) != nil { autoPlayRelated = UserDefaults.standard.bool(forKey: autoPlayKey) }
+        discordToken = UserDefaults.standard.string(forKey: discordTokenKey) ?? ""
+        discordRpcEnabled = UserDefaults.standard.bool(forKey: discordEnabledKey)
         if let e = UserDefaults.standard.string(forKey: eqKey), let parsed = EQPreset(rawValue: e) {
             eqPreset = parsed
             eqBands = parsed.bands
@@ -565,6 +575,56 @@ final class LibraryStore: ObservableObject {
         var counts: [String: Int] = [:]
         for e in stats.values { counts[e.track.displayArtist, default: 0] += e.playCount }
         return counts.max(by: { $0.value < $1.value })?.key ?? "Venom"
+    }
+
+    func exportBackupFile() -> URL? {
+        struct BackupPayload: Codable {
+            let version: Int
+            let displayName: String
+            let theme: String
+            let liked: [VenomTrack]
+            let history: [VenomTrack]
+            let playlists: [VenomPlaylist]
+        }
+        let payload = BackupPayload(
+            version: 1,
+            displayName: displayName,
+            theme: theme.rawValue,
+            liked: liked,
+            history: history,
+            playlists: playlists
+        )
+        guard let data = try? JSONEncoder().encode(payload) else { return nil }
+        let out = FileManager.default.temporaryDirectory.appendingPathComponent("Venom-Backup.json")
+        do {
+            try data.write(to: out, options: .atomic)
+            return out
+        } catch {
+            return nil
+        }
+    }
+
+    func importBackupFile(url: URL) -> Bool {
+        let accessing = url.startAccessingSecurityScopedResource()
+        defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+        struct BackupPayload: Codable {
+            let version: Int?
+            let displayName: String?
+            let theme: String?
+            let liked: [VenomTrack]?
+            let history: [VenomTrack]?
+            let playlists: [VenomPlaylist]?
+        }
+        guard let data = try? Data(contentsOf: url),
+              let decoded = try? JSONDecoder().decode(BackupPayload.self, from: data) else {
+            return false
+        }
+        if let n = decoded.displayName, !n.isEmpty { displayName = n }
+        if let t = decoded.theme, let parsed = VenomTheme(rawValue: t) { theme = parsed }
+        if let l = decoded.liked { liked = l; saveJSON(liked, key: likedKey) }
+        if let h = decoded.history { history = h; saveJSON(history, key: historyKey) }
+        if let p = decoded.playlists { playlists = p; saveJSON(playlists, key: playlistsKey) }
+        return true
     }
 
     private func loadJSON<T: Decodable>(_ type: T.Type, key: String) -> T? {
@@ -909,7 +969,64 @@ final class AudioEngine: ObservableObject {
 
     weak var library: LibraryStore?
 
+    func updateDiscordPresence(track: VenomTrack?, isPlaying: Bool) {
+        guard let lib = library, lib.discordRpcEnabled, !lib.discordToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            discordTask?.cancel()
+            discordWS?.cancel(with: .goingAway, reason: nil)
+            discordWS = nil
+            return
+        }
+        let tok = lib.discordToken.trimmingCharacters(in: .whitespacesAndNewlines)
+        if discordWS == nil {
+            guard let url = URL(string: "wss://gateway.discord.gg/?v=10&encoding=json") else { return }
+            let ws = URLSession.shared.webSocketTask(with: url)
+            discordWS = ws
+            ws.resume()
+            let identify: [String: Any] = [
+                "op": 2,
+                "d": [
+                    "token": tok,
+                    "intents": 0,
+                    "properties": ["os": "iOS", "browser": "Venom", "device": "iPhone"],
+                ],
+            ]
+            if let d = try? JSONSerialization.data(withJSONObject: identify), let s = String(data: d, encoding: .utf8) {
+                ws.send(.string(s)) { _ in }
+            }
+            discordTask = Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(nanoseconds: 38_000_000_000)
+                    guard let w = self?.discordWS else { break }
+                    w.send(.string("{\"op\":1,\"d\":null}")) { _ in }
+                }
+            }
+        }
+        var activities: [[String: Any]] = []
+        if let t = track, isPlaying {
+            activities.append([
+                "name": "Venom",
+                "type": 2,
+                "details": t.title,
+                "state": "by \(t.displayArtist)",
+            ])
+        }
+        let presence: [String: Any] = [
+            "op": 3,
+            "d": [
+                "since": NSNull(),
+                "activities": activities,
+                "status": "online",
+                "afk": false,
+            ],
+        ]
+        if let d = try? JSONSerialization.data(withJSONObject: presence), let s = String(data: d, encoding: .utf8) {
+            discordWS?.send(.string(s)) { _ in }
+        }
+    }
+
     private let player = AVPlayer()
+    private var discordWS: URLSessionWebSocketTask?
+    private var discordTask: Task<Void, Never>?
     private var timeObserver: Any?
     private var endObserver: NSObjectProtocol?
     private var artworkTask: Task<Void, Never>?
@@ -1054,6 +1171,7 @@ final class AudioEngine: ObservableObject {
         }
         isPlaying = true
         updateNowPlayingMetadata(track: track)
+        updateDiscordPresence(track: track, isPlaying: true)
         fetchLyricsFor(track: track)
     }
 
@@ -1073,6 +1191,7 @@ final class AudioEngine: ObservableObject {
         player.pause()
         isPlaying = false
         updateNowPlayingPlayback()
+        updateDiscordPresence(track: currentTrack, isPlaying: false)
     }
 
     func resume() {
@@ -1080,6 +1199,7 @@ final class AudioEngine: ObservableObject {
         player.play()
         isPlaying = true
         updateNowPlayingPlayback()
+        updateDiscordPresence(track: currentTrack, isPlaying: true)
     }
 
     func seek(to seconds: Double) {
