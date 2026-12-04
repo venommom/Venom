@@ -1540,7 +1540,7 @@ struct OnboardingView: View {
     @State private var step = 0
     @State private var nameInput = ""
     @State private var showAccount = false
-    @State private var showThemePicker = false
+    @State private var showThemePicker = true
     @State private var emberAnchor: CGFloat = 0.82
     @State private var tilt: Double = -3
     @State private var forward = true
@@ -1620,7 +1620,7 @@ struct OnboardingView: View {
                             withAnimation(.easeInOut(duration: 0.25)) { library.theme = item }
                         } label: {
                             Circle()
-                                .fill(LinearGradient(colors: [item.color, item.accent2, item.accent3], startPoint: .topLeading, endPoint: .bottomTrailing))
+                                .fill(LinearGradient(colors: [item.color, item.accent2, item.accentDeep], startPoint: .topLeading, endPoint: .bottomTrailing))
                                 .frame(width: 36, height: 36)
                                 .overlay(Circle().stroke(active ? Color.white : Color.clear, lineWidth: 2))
                         }

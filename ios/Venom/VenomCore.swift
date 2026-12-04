@@ -35,31 +35,41 @@ enum VenomTheme: String, CaseIterable, Identifiable {
 
     var color: Color {
         switch self {
-        case .space: return Color(red: 0xF5 / 255.0, green: 0xB9 / 255.0, blue: 0x5A / 255.0)
+        case .space: return Color(red: 0xF4 / 255.0, green: 0xE3 / 255.0, blue: 0xC1 / 255.0)
         case .venom: return Color(red: 0xFF / 255.0, green: 0x2D / 255.0, blue: 0x55 / 255.0)
-        case .vice: return Color(red: 0xFF / 255.0, green: 0x2A / 255.0, blue: 0x85 / 255.0)
-        case .doom: return Color(red: 0x22 / 255.0, green: 0xC5 / 255.0, blue: 0x5E / 255.0)
-        case .winter: return Color(red: 0x7D / 255.0, green: 0xD3 / 255.0, blue: 0xFC / 255.0)
+        case .vice: return Color(red: 0xFF / 255.0, green: 0x3E / 255.0, blue: 0xA5 / 255.0)
+        case .doom: return Color(red: 0x2B / 255.0, green: 0xE0 / 255.0, blue: 0x7F / 255.0)
+        case .winter: return Color(red: 0x9F / 255.0, green: 0xDC / 255.0, blue: 0xFF / 255.0)
         }
     }
 
     var accent2: Color {
         switch self {
-        case .space: return Color(red: 0xD9 / 255.0, green: 0x77 / 255.0, blue: 0x24 / 255.0)
+        case .space: return Color(red: 0xF2 / 255.0, green: 0xF4 / 255.0, blue: 0xF8 / 255.0)
         case .venom: return Color(red: 0xFF / 255.0, green: 0x6B / 255.0, blue: 0x81 / 255.0)
-        case .vice: return Color(red: 0xFF / 255.0, green: 0x9E / 255.0, blue: 0x3D / 255.0)
-        case .doom: return Color(red: 0xC6 / 255.0, green: 0xA4 / 255.0, blue: 0x5B / 255.0)
-        case .winter: return Color(red: 0x38 / 255.0, green: 0xBD / 255.0, blue: 0xF8 / 255.0)
+        case .vice: return Color(red: 0xFF / 255.0, green: 0x8A / 255.0, blue: 0x3D / 255.0)
+        case .doom: return Color(red: 0xC9 / 255.0, green: 0xA7 / 255.0, blue: 0x5A / 255.0)
+        case .winter: return Color(red: 0x5C / 255.0, green: 0xF2 / 255.0, blue: 0xB5 / 255.0)
         }
     }
 
     var accent3: Color {
         switch self {
-        case .space: return Color(red: 0xFF / 255.0, green: 0xE6 / 255.0, blue: 0xB3 / 255.0)
+        case .space: return Color(red: 0xA9 / 255.0, green: 0xB0 / 255.0, blue: 0xBC / 255.0)
         case .venom: return Color(red: 0xFF / 255.0, green: 0x9A / 255.0, blue: 0xAB / 255.0)
-        case .vice: return Color(red: 0x00 / 255.0, green: 0xF0 / 255.0, blue: 0xFF / 255.0)
-        case .doom: return Color(red: 0x94 / 255.0, green: 0xA3 / 255.0, blue: 0xB8 / 255.0)
-        case .winter: return Color(red: 0xE0 / 255.0, green: 0xF2 / 255.0, blue: 0xFE / 255.0)
+        case .vice: return Color(red: 0x2D / 255.0, green: 0xE2 / 255.0, blue: 0xE6 / 255.0)
+        case .doom: return Color(red: 0xA9 / 255.0, green: 0xB6 / 255.0, blue: 0xC1 / 255.0)
+        case .winter: return Color(red: 0xDD / 255.0, green: 0xF3 / 255.0, blue: 0xFF / 255.0)
+        }
+    }
+
+    var accentDeep: Color {
+        switch self {
+        case .space: return Color(red: 0x10 / 255.0, green: 0x12 / 255.0, blue: 0x18 / 255.0)
+        case .venom: return Color(red: 0x5C / 255.0, green: 0x0A / 255.0, blue: 0x1C / 255.0)
+        case .vice: return Color(red: 0x3B / 255.0, green: 0x0A / 255.0, blue: 0x45 / 255.0)
+        case .doom: return Color(red: 0x0A / 255.0, green: 0x33 / 255.0, blue: 0x20 / 255.0)
+        case .winter: return Color(red: 0x0B / 255.0, green: 0x2A / 255.0, blue: 0x4A / 255.0)
         }
     }
 
