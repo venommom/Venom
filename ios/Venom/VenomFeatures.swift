@@ -1043,65 +1043,78 @@ struct VenomPassCardView: View {
     }
 
     private var passContent: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            passHeaderRow
+            Spacer()
+            passHolderRow
+            Spacer()
+            passFooterRow
+        }
+        .padding(20)
+    }
+
+    private var passHeaderRow: some View {
+        HStack(spacing: 8) {
+            VenomMarkView(style: iconStyle, themeColor: theme.color, size: 22)
+            Text("VENOM PASS")
+                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                .tracking(1.6)
+                .foregroundColor(.white.opacity(0.85))
+            Spacer()
+            Text(passId)
+                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                .foregroundColor(.white.opacity(0.58))
+        }
+    }
+
+    private var passHolderRow: some View {
         let displayHolder = name.isEmpty ? "Listener" : name
         let initial = String(displayHolder.prefix(1)).uppercased()
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) {
-                VenomMarkView(style: iconStyle, themeColor: theme.color, size: 22)
-                Text("VENOM PASS")
-                    .font(.system(size: 10, weight: .bold).monospaced())
-                    .tracking(1.6)
+        return HStack(spacing: 14) {
+            Circle()
+                .fill(theme.color.opacity(0.28))
+                .frame(width: 50, height: 50)
+                .overlay(Text(initial).font(.system(size: 22, weight: .bold)).foregroundColor(.white))
+                .overlay(Circle().stroke(Color.white.opacity(0.28), lineWidth: 1))
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text("HOLDER")
+                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                    .tracking(1.4)
+                    .foregroundColor(.white.opacity(0.5))
+                Text(displayHolder)
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+            }
+            Spacer()
+        }
+    }
+
+    private func barHeight(for index: Int) -> CGFloat {
+        CGFloat(6 + ((index * 7 + name.count * 3) % 16))
+    }
+
+    private var passFooterRow: some View {
+        HStack(alignment: .bottom) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("MEMBER SINCE")
+                    .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                    .tracking(1.2)
+                    .foregroundColor(.white.opacity(0.45))
+                Text(memberSince)
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
                     .foregroundColor(.white.opacity(0.85))
-                Spacer()
-                Text(passId)
-                    .font(.system(size: 9.5, weight: .semibold).monospaced())
-                    .foregroundColor(.white.opacity(0.58))
             }
-
             Spacer()
-
-            HStack(spacing: 14) {
-                Circle()
-                    .fill(theme.color.opacity(0.28))
-                    .frame(width: 50, height: 50)
-                    .overlay(Text(initial).font(.system(size: 22, weight: .bold)).foregroundColor(.white))
-                    .overlay(Circle().stroke(Color.white.opacity(0.28), lineWidth: 1))
-
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("HOLDER")
-                        .font(.system(size: 9, weight: .semibold).monospaced())
-                        .tracking(1.4)
-                        .foregroundColor(.white.opacity(0.5))
-                    Text(displayHolder)
-                        .font(.system(size: 20, weight: .bold))
-                        .foregroundColor(.white)
-                        .lineLimit(1)
-                }
-                Spacer()
-            }
-
-            Spacer()
-
-            HStack(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("MEMBER SINCE")
-                        .font(.system(size: 8.5, weight: .semibold).monospaced())
-                        .tracking(1.2)
-                        .foregroundColor(.white.opacity(0.45))
-                    Text(memberSince)
-                        .font(.system(size: 11, weight: .bold).monospaced())
-                        .foregroundColor(.white.opacity(0.85))
-                }
-                Spacer()
-                HStack(spacing: 2.5) {
-                    ForEach(0..<18, id: \.self) { i in
-                        let h = CGFloat(6 + ((i * 7 + name.count * 3) % 16))
-                        Capsule().fill(Color.white.opacity(0.48)).frame(width: 2.2, height: h)
-                    }
+            HStack(spacing: 2.5) {
+                ForEach(0..<18, id: \.self) { i in
+                    Capsule()
+                        .fill(Color.white.opacity(0.48))
+                        .frame(width: 2.2, height: barHeight(for: i))
                 }
             }
         }
-        .padding(20)
     }
 }
 
