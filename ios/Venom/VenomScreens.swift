@@ -10,6 +10,8 @@ struct VenomRootView: View {
     @State private var showSettings = false
     @State private var showParty = false
     @State private var showReplay = false
+    @State private var showPerformance = false
+    @State private var performanceMode = 2
     @State private var selectedCollection: VenomTrack?
 
     var body: some View {
@@ -25,7 +27,7 @@ struct VenomRootView: View {
 
     private var mainShell: some View {
         ZStack(alignment: .bottom) {
-            ThemeBackdropView(theme: library.theme)
+            ThemeBackdropView(theme: library.theme, showHeroMotif: selectedTab == .home)
 
             Group {
                 switch selectedTab {
@@ -34,26 +36,29 @@ struct VenomRootView: View {
                         onOpenCollection: { selectedCollection = $0 },
                         onOpenSettings: { showSettings = true },
                         onOpenParty: { showParty = true },
-                        onOpenReplay: { showReplay = true }
+                        onOpenReplay: { showPerformance = true }
                     )
                 case .explore:
                     ExploreTabView(
                         onOpenCollection: { selectedCollection = $0 },
                         onOpenSettings: { showSettings = true },
-                        onOpenReplay: { showReplay = true }
+                        onOpenReplay: { showPerformance = true }
                     )
                 case .radio:
                     RadioTabView(
                         onOpenSettings: { showSettings = true },
-                        onOpenReplay: { showReplay = true }
+                        onOpenReplay: { showPerformance = true }
                     )
                 case .library:
-                    LibraryTabView(onOpenSettings: { showSettings = true })
+                    LibraryTabView(
+                        onOpenSettings: { showSettings = true },
+                        onOpenPerformance: { showPerformance = true }
+                    )
                 case .search:
                     SearchTabView(
                         onOpenCollection: { selectedCollection = $0 },
                         onOpenSettings: { showSettings = true },
-                        onOpenReplay: { showReplay = true }
+                        onOpenReplay: { showPerformance = true }
                     )
                 }
             }
@@ -70,19 +75,27 @@ struct VenomRootView: View {
                     .padding(.horizontal, 19)
                     .padding(.bottom, 6)
             }
+
+            if showPerformance {
+                PerformanceModeOverlay(
+                    isPresented: $showPerformance,
+                    selectedMode: $performanceMode,
+                    onOpenPerformanceSettings: { showSettings = true }
+                )
+                .transition(.opacity)
+                .zIndex(20)
+            }
         }
         .fullScreenCover(isPresented: $showNowPlaying) {
             NowPlayingView()
                 .environmentObject(audio)
                 .environmentObject(library)
         }
-        .sheet(isPresented: $showSettings) {
+        .fullScreenCover(isPresented: $showSettings) {
             SettingsSheet()
                 .environmentObject(library)
                 .environmentObject(audio)
                 .environmentObject(party)
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showParty) {
             ListenTogetherSheet()
@@ -802,12 +815,15 @@ struct LibraryTabView: View {
     @EnvironmentObject var library: LibraryStore
     @EnvironmentObject var party: PartyEngine
     let onOpenSettings: () -> Void
+    let onOpenPerformance: () -> Void
 
     @State private var filterText = ""
     @State private var activeSection: String?
     @State private var showPicker = false
     @State private var showNewPlaylist = false
     @State private var newPlaylistName = ""
+    @State private var showRenamePass = false
+    @State private var renameDraft = ""
     @State private var showAccount = false
     @State private var showParty = false
     @State private var showReplay = false
@@ -826,13 +842,44 @@ struct LibraryTabView: View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
+                    Spacer()
+                    HStack(spacing: 4) {
+                        Button { showReplay = true } label: {
+                            Image(systemName: "clock.arrow.circlepath")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundColor(.white.opacity(0.88))
+                                .frame(width: 34, height: 34)
+                        }
+                        Button(action: onOpenPerformance) {
+                            Image(systemName: "gauge.with.dots.needle.67percent")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundColor(.white.opacity(0.88))
+                                .frame(width: 34, height: 34)
+                                .background(Color.white.opacity(0.08))
+                                .clipShape(Circle())
+                        }
+                        Button(action: onOpenSettings) {
+                            Image(systemName: "person.fill")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundColor(.white.opacity(0.88))
+                                .frame(width: 34, height: 34)
+                        }
+                    }
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 4)
+                    .liquidGlass(enabled: library.liquidGlass, cornerRadius: 22, tint: library.theme.color)
+                }
+                .padding(.horizontal, 18)
+                .padding(.top, 6)
+
+                HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("YOUR LIBRARY")
                             .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                             .tracking(1.6)
                             .foregroundColor(.white.opacity(0.55))
                         Text(holderName)
-                            .font(.system(size: 32, weight: .bold))
+                            .font(.system(size: 32, weight: .regular))
                             .foregroundColor(.white)
                     }
                     Spacer()
@@ -842,17 +889,26 @@ struct LibraryTabView: View {
                             .foregroundColor(.white)
                             .padding(.horizontal, 14)
                             .padding(.vertical, 8)
-                            .liquidGlass(enabled: library.liquidGlass, cornerRadius: 18, tint: library.theme.color)
+                            .background(Color(red: 0.11, green: 0.12, blue: 0.15))
+                            .clipShape(Capsule())
+                            .overlay(Capsule().stroke(Color.white.opacity(0.08), lineWidth: 0.7))
                     }
                 }
                 .padding(.horizontal, 18)
-                .padding(.top, 10)
 
                 if let sec = activeSection {
                     sectionDetailView(sec)
                 } else {
-                    VenomPassCardView(name: holderName, theme: library.theme, iconStyle: library.iconStyle)
-                        .padding(.horizontal, 18)
+                    VenomPassCardView(
+                        name: holderName,
+                        theme: library.theme,
+                        iconStyle: library.iconStyle,
+                        onEdit: {
+                            renameDraft = holderName
+                            showRenamePass = true
+                        }
+                    )
+                    .padding(.horizontal, 18)
 
                     VStack(alignment: .leading, spacing: 14) {
                         HStack(alignment: .center) {
@@ -894,7 +950,9 @@ struct LibraryTabView: View {
                         }
                     }
                     .padding(18)
-                    .liquidGlass(enabled: library.liquidGlass, cornerRadius: 22, tint: library.theme.color)
+                    .background(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.95))
+                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Color.white.opacity(0.06), lineWidth: 0.7))
                     .padding(.horizontal, 18)
 
                     HStack(spacing: 10) {
@@ -903,21 +961,22 @@ struct LibraryTabView: View {
                     }
                     .padding(.horizontal, 14)
                     .frame(height: 44)
-                    .background(Color(red: 0.10, green: 0.11, blue: 0.14))
+                    .background(Color(red: 0.09, green: 0.10, blue: 0.13))
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.06), lineWidth: 0.7))
                     .padding(.horizontal, 18)
 
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                        quickTile(icon: "arrow.down.circle.fill", title: "Downloads", sub: "\(library.downloads.count) songs", color: Color(red: 0.25, green: 0.46, blue: 0.88)) {
+                        quickTile(icon: "arrow.down.circle.fill", title: "Downloads", sub: "Downloaded songs", color: Color(red: 0.28, green: 0.44, blue: 0.88)) {
                             activeSection = "downloads"
                         }
-                        quickTile(icon: "heart.fill", title: "Liked songs", sub: "\(library.liked.count) tracks", color: Color(red: 0.18, green: 0.70, blue: 0.44)) {
+                        quickTile(icon: "heart.fill", title: "Liked songs", sub: "Your favorite tracks", color: Color(red: 0.18, green: 0.68, blue: 0.44)) {
                             activeSection = "liked"
                         }
-                        quickTile(icon: "folder.fill", title: "Local Music", sub: "\(library.localTracks.count) files", color: Color(red: 0.72, green: 0.48, blue: 0.18)) {
+                        quickTile(icon: "folder.fill", title: "Local Music", sub: "Audio files on device", color: Color(red: 0.76, green: 0.50, blue: 0.22)) {
                             activeSection = "local"
                         }
-                        quickTile(icon: "person.2.fill", title: "Listen together", sub: "Live room", color: Color(red: 0.74, green: 0.28, blue: 0.48)) {
+                        quickTile(icon: "person.2.fill", title: "Listen together", sub: "Share a code and play", color: Color(red: 0.72, green: 0.28, blue: 0.48)) {
                             showParty = true
                         }
                     }
@@ -926,59 +985,30 @@ struct LibraryTabView: View {
                     Button { showSpotify = true } label: {
                         HStack(spacing: 12) {
                             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(Color(red: 0.44, green: 0.38, blue: 0.78).opacity(0.35))
+                                .fill(Color(red: 0.42, green: 0.36, blue: 0.78).opacity(0.45))
                                 .frame(width: 42, height: 42)
                                 .overlay(Image(systemName: "waveform.circle.fill").font(.system(size: 20)).foregroundColor(.white))
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Import Spotify").font(.system(size: 15.5, weight: .bold)).foregroundColor(.white)
+                                Text("Import Spotify").font(.system(size: 15, weight: .bold)).foregroundColor(.white)
                                 Text("From a playlist link").font(.system(size: 12.5)).foregroundColor(.white.opacity(0.65))
                             }
                             Spacer()
                         }
                         .padding(14)
-                        .liquidGlass(enabled: library.liquidGlass, cornerRadius: 18, tint: Color(red: 0.48, green: 0.38, blue: 0.85))
+                        .background(
+                            LinearGradient(
+                                colors: [Color(red: 0.24, green: 0.22, blue: 0.42).opacity(0.92), Color(red: 0.15, green: 0.14, blue: 0.26).opacity(0.95)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color(red: 0.52, green: 0.46, blue: 0.88).opacity(0.32), lineWidth: 0.8))
                         .padding(.horizontal, 18)
                     }
 
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Playlists")
-                            .font(.system(size: 20, weight: .bold))
-                            .foregroundColor(.white)
-                            .padding(.horizontal, 18)
-
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 12) {
-                                Button { showNewPlaylist = true } label: {
-                                    VStack(alignment: .leading, spacing: 6) {
-                                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                            .fill(VenomPalette.surfaceVariant)
-                                            .frame(width: 132, height: 132)
-                                            .overlay(Image(systemName: "plus").font(.system(size: 32, weight: .semibold)).foregroundColor(.white.opacity(0.75)))
-                                        Text("New playlist").font(.system(size: 14, weight: .semibold)).foregroundColor(.white)
-                                        Text("Create custom").font(.system(size: 12)).foregroundColor(VenomPalette.onSurfaceVariant)
-                                    }
-                                    .frame(width: 132)
-                                }
-
-                                ForEach(library.playlists) { pl in
-                                    Button {
-                                        if let first = pl.tracks.first { audio.play(track: first, inQueue: pl.tracks) }
-                                    } label: {
-                                        VStack(alignment: .leading, spacing: 6) {
-                                            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                                .fill(LinearGradient(colors: [library.theme.color.opacity(0.45), VenomPalette.surfaceVariant], startPoint: .topLeading, endPoint: .bottomTrailing))
-                                                .frame(width: 132, height: 132)
-                                                .overlay(Image(systemName: "music.note.list").font(.system(size: 30)).foregroundColor(.white))
-                                            Text(pl.name).font(.system(size: 14, weight: .semibold)).foregroundColor(.white).lineLimit(1)
-                                            Text("\(pl.tracks.count) tracks").font(.system(size: 12)).foregroundColor(VenomPalette.onSurfaceVariant)
-                                        }
-                                        .frame(width: 132)
-                                    }
-                                }
-                            }
-                            .padding(.horizontal, 18)
-                        }
-                    }
+                    collaborativeSection
+                    playlistsSection
                 }
             }
             .padding(.bottom, audio.currentTrack == nil ? 96 : 168)
@@ -993,6 +1023,135 @@ struct LibraryTabView: View {
             Button("Create") { library.createPlaylist(name: newPlaylistName); newPlaylistName = "" }
             Button("Cancel", role: .cancel) { newPlaylistName = "" }
         }
+        .alert("Edit Name", isPresented: $showRenamePass) {
+            TextField("Your name", text: $renameDraft)
+            Button("Save") {
+                let clean = renameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !clean.isEmpty { library.displayName = clean }
+            }
+            Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    private var collaborativeSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Collaborative Playlists")
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundColor(.white)
+                Text("Create playlists with friends and see who added every song")
+                    .font(.system(size: 13))
+                    .foregroundColor(VenomPalette.onSurfaceVariant)
+            }
+            .padding(.horizontal, 18)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    collabCard(icon: "person.2.fill", title: "New Collaborative", sub: "Sign in with Venom") { showAccount = true }
+                    collabCard(icon: "link", title: "Join via Invite", sub: "Paste an invite link or code") { showParty = true }
+                    collabCard(icon: "person.crop.circle.badge.checkmark", title: "Collab Account", sub: "Configure sync & account") { showAccount = true }
+                }
+                .padding(.horizontal, 18)
+            }
+        }
+    }
+
+    private func collabCard(icon: String, title: String, sub: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 7) {
+                ZStack(alignment: .bottomTrailing) {
+                    Image(systemName: icon)
+                        .font(.system(size: 62, weight: .bold))
+                        .foregroundColor(.white.opacity(0.08))
+                        .offset(x: 10, y: 12)
+                    VStack(alignment: .leading) {
+                        Circle()
+                            .fill(Color.white.opacity(0.10))
+                            .frame(width: 40, height: 40)
+                            .overlay(Image(systemName: icon).font(.system(size: 17, weight: .semibold)).foregroundColor(Color(red: 0.90, green: 0.85, blue: 0.72)))
+                        Spacer()
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                    .padding(14)
+                }
+                .frame(width: 142, height: 142)
+                .background(Color(red: 0.10, green: 0.11, blue: 0.13))
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.white.opacity(0.06), lineWidth: 0.7))
+
+                Text(title).font(.system(size: 14, weight: .semibold)).foregroundColor(.white).lineLimit(1)
+                Text(sub).font(.system(size: 12)).foregroundColor(VenomPalette.onSurfaceVariant).lineLimit(1)
+            }
+            .frame(width: 142, alignment: .leading)
+        }
+    }
+
+    private var playlistsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Playlists")
+                .font(.system(size: 20, weight: .bold))
+                .foregroundColor(.white)
+                .padding(.horizontal, 18)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    Button { showNewPlaylist = true } label: {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ZStack(alignment: .topLeading) {
+                                Color(red: 0.10, green: 0.11, blue: 0.13)
+                                Circle()
+                                    .fill(Color.white.opacity(0.10))
+                                    .frame(width: 40, height: 40)
+                                    .overlay(Image(systemName: "plus").font(.system(size: 18, weight: .semibold)).foregroundColor(.white.opacity(0.85)))
+                                    .padding(14)
+                            }
+                            .frame(width: 138, height: 138)
+                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.white.opacity(0.06), lineWidth: 0.7))
+                            Text("New playlist").font(.system(size: 14, weight: .semibold)).foregroundColor(.white)
+                            Text("Create custom").font(.system(size: 12)).foregroundColor(VenomPalette.onSurfaceVariant)
+                        }
+                        .frame(width: 138, alignment: .leading)
+                    }
+
+                    Button { showSpotify = true } label: {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ZStack(alignment: .topLeading) {
+                                LinearGradient(colors: [Color(red: 0.10, green: 0.24, blue: 0.16), Color(red: 0.08, green: 0.11, blue: 0.12)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                                Circle()
+                                    .fill(Color.white.opacity(0.12))
+                                    .frame(width: 40, height: 40)
+                                    .overlay(Image(systemName: "waveform.circle.fill").font(.system(size: 20)).foregroundColor(.white))
+                                    .padding(14)
+                            }
+                            .frame(width: 138, height: 138)
+                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.white.opacity(0.06), lineWidth: 0.7))
+                            Text("Import Spotify").font(.system(size: 14, weight: .semibold)).foregroundColor(.white)
+                            Text("From link").font(.system(size: 12)).foregroundColor(VenomPalette.onSurfaceVariant)
+                        }
+                        .frame(width: 138, alignment: .leading)
+                    }
+
+                    ForEach(library.playlists) { pl in
+                        Button {
+                            if let first = pl.tracks.first { audio.play(track: first, inQueue: pl.tracks) }
+                        } label: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                    .fill(LinearGradient(colors: [library.theme.color.opacity(0.42), Color(red: 0.10, green: 0.11, blue: 0.13)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                                    .frame(width: 138, height: 138)
+                                    .overlay(Image(systemName: "music.note.list").font(.system(size: 30)).foregroundColor(.white))
+                                Text(pl.name).font(.system(size: 14, weight: .semibold)).foregroundColor(.white).lineLimit(1)
+                                Text("\(pl.tracks.count) tracks").font(.system(size: 12)).foregroundColor(VenomPalette.onSurfaceVariant)
+                            }
+                            .frame(width: 138, alignment: .leading)
+                        }
+                    }
+                }
+                .padding(.horizontal, 18)
+            }
+        }
     }
 
     private func statCol(label: String, value: String) -> some View {
@@ -1004,19 +1163,38 @@ struct LibraryTabView: View {
 
     private func quickTile(icon: String, title: String, sub: String, color: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 11) {
+            HStack(spacing: 10) {
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .fill(color.opacity(0.28))
+                    .fill(color.opacity(0.32))
                     .frame(width: 38, height: 38)
-                    .overlay(Image(systemName: icon).font(.system(size: 16, weight: .semibold)).foregroundColor(color))
+                    .overlay(Image(systemName: icon).font(.system(size: 16, weight: .semibold)).foregroundColor(.white.opacity(0.92)))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.system(size: 14.5, weight: .bold)).foregroundColor(.white).lineLimit(1)
-                    Text(sub).font(.system(size: 11.5)).foregroundColor(.white.opacity(0.65)).lineLimit(1)
+                    Text(title)
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                    Text(sub)
+                        .font(.system(size: 11))
+                        .foregroundColor(.white.opacity(0.66))
+                        .lineLimit(1)
                 }
                 Spacer(minLength: 2)
             }
-            .padding(12)
-            .liquidGlass(enabled: library.liquidGlass, cornerRadius: 18, tint: color)
+            .padding(.horizontal, 11)
+            .padding(.vertical, 13)
+            .background(
+                LinearGradient(
+                    colors: [color.opacity(0.34), color.opacity(0.14)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .stroke(color.opacity(0.38), lineWidth: 0.8)
+            )
         }
     }
 

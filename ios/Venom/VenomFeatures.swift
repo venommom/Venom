@@ -799,18 +799,31 @@ struct VenomMarkView: View {
 
 struct ThemeBackdropView: View {
     let theme: VenomTheme
+    var showHeroMotif: Bool = false
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: theme.backdropColors, startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea()
+            LinearGradient(
+                colors: theme == .space
+                    ? [Color(red: 0.02, green: 0.02, blue: 0.03), Color(red: 0.01, green: 0.01, blue: 0.02), .black]
+                    : theme.backdropColors,
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea()
 
-            TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
+            if theme == .space && showHeroMotif {
+                GargantuaHeroView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    .allowsHitTesting(false)
+            }
+
+            TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { timeline in
                 let t = timeline.date.timeIntervalSinceReferenceDate
                 Canvas { ctx, size in
                     switch theme {
                     case .space:
-                        drawSpaceScene(ctx: &ctx, size: size, t: t)
+                        drawSpaceStars(ctx: &ctx, size: size, t: t)
                     case .vice:
                         drawViceScene(ctx: &ctx, size: size, t: t)
                     case .doom:
@@ -827,44 +840,15 @@ struct ThemeBackdropView: View {
         }
     }
 
-    private func drawSpaceScene(ctx: inout GraphicsContext, size: CGSize, t: Double) {
-        for i in 0..<65 {
+    private func drawSpaceStars(ctx: inout GraphicsContext, size: CGSize, t: Double) {
+        for i in 0..<85 {
             let seed = Double(i * 73 + 19)
             let x = (sin(seed * 1.37) * 0.5 + 0.5) * size.width
-            let y = (cos(seed * 2.13) * 0.5 + 0.5) * (size.height * 0.58)
-            let twinkle = 0.25 + 0.55 * (sin(t * 1.4 + seed) * 0.5 + 0.5)
-            let r = (i % 5 == 0) ? 1.7 : 1.0
+            let y = (cos(seed * 2.13) * 0.5 + 0.5) * size.height
+            let twinkle = 0.16 + 0.45 * (sin(t * 1.2 + seed) * 0.5 + 0.5)
+            let r = (i % 7 == 0) ? 1.5 : 0.85
             ctx.fill(Path(ellipseIn: CGRect(x: x, y: y, width: r * 2, height: r * 2)), with: .color(Color.white.opacity(twinkle)))
         }
-
-        let cx = size.width * 0.72
-        let cy = size.height * 0.23
-        let bhRadius = min(size.width, 420) * 0.14
-
-        let outerGlow = Path(ellipseIn: CGRect(x: cx - bhRadius * 2.7, y: cy - bhRadius * 1.9, width: bhRadius * 5.4, height: bhRadius * 3.8))
-        ctx.fill(outerGlow, with: .radialGradient(
-            Gradient(colors: [VenomTheme.space.accent3.opacity(0.42), VenomTheme.space.color.opacity(0.24), VenomTheme.space.accent2.opacity(0.08), .clear]),
-            center: CGPoint(x: cx, y: cy),
-            startRadius: bhRadius * 0.9,
-            endRadius: bhRadius * 2.6
-        ))
-
-        var disk = Path(ellipseIn: CGRect(x: cx - bhRadius * 2.35, y: cy - bhRadius * 0.44, width: bhRadius * 4.7, height: bhRadius * 0.88))
-        let rot = CGAffineTransform(translationX: cx, y: cy)
-            .rotated(by: -0.18 + sin(t * 0.25) * 0.02)
-            .translatedBy(x: -cx, y: -cy)
-        disk = disk.applying(rot)
-        ctx.stroke(disk, with: .linearGradient(
-            Gradient(colors: [VenomTheme.space.accent2.opacity(0.2), VenomTheme.space.accent3.opacity(0.95), VenomTheme.space.color, VenomTheme.space.accent2.opacity(0.25)]),
-            startPoint: CGPoint(x: cx - bhRadius * 2.2, y: cy),
-            endPoint: CGPoint(x: cx + bhRadius * 2.2, y: cy)
-        ), lineWidth: 10)
-
-        let halo = Path(ellipseIn: CGRect(x: cx - bhRadius * 1.08, y: cy - bhRadius * 1.08, width: bhRadius * 2.16, height: bhRadius * 2.16))
-        ctx.stroke(halo, with: .color(VenomTheme.space.accent3.opacity(0.85)), lineWidth: 3.5)
-
-        let core = Path(ellipseIn: CGRect(x: cx - bhRadius, y: cy - bhRadius, width: bhRadius * 2, height: bhRadius * 2))
-        ctx.fill(core, with: .color(.black))
     }
 
     private func drawViceScene(ctx: inout GraphicsContext, size: CGSize, t: Double) {
@@ -981,15 +965,165 @@ extension View {
     }
 }
 
+struct GargantuaHeroView: View {
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(
+                    RadialGradient(
+                        colors: [Color(red: 0.96, green: 0.72, blue: 0.36).opacity(0.42), Color(red: 0.52, green: 0.30, blue: 0.12).opacity(0.18), .clear],
+                        center: .center,
+                        startRadius: 36,
+                        endRadius: 175
+                    )
+                )
+                .frame(width: 340, height: 340)
+                .blur(radius: 14)
+
+            Circle()
+                .stroke(
+                    LinearGradient(
+                        colors: [Color(red: 1.0, green: 0.92, blue: 0.76), Color(red: 0.92, green: 0.62, blue: 0.28).opacity(0.85), Color(red: 0.45, green: 0.25, blue: 0.10).opacity(0.35)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 18
+                )
+                .frame(width: 138, height: 138)
+                .blur(radius: 6)
+
+            Ellipse()
+                .stroke(
+                    LinearGradient(
+                        colors: [.clear, Color(red: 1.0, green: 0.94, blue: 0.80), Color(red: 0.96, green: 0.70, blue: 0.34), Color(red: 0.75, green: 0.42, blue: 0.14).opacity(0.5)],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    ),
+                    lineWidth: 22
+                )
+                .frame(width: 320, height: 54)
+                .rotationEffect(.degrees(-8))
+                .blur(radius: 7)
+
+            Ellipse()
+                .stroke(
+                    LinearGradient(
+                        colors: [.clear, Color.white.opacity(0.95), Color(red: 1.0, green: 0.85, blue: 0.56), Color(red: 0.92, green: 0.58, blue: 0.24)],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    ),
+                    lineWidth: 5
+                )
+                .frame(width: 300, height: 42)
+                .rotationEffect(.degrees(-8))
+                .blur(radius: 1.5)
+
+            Circle()
+                .fill(Color.black)
+                .frame(width: 112, height: 112)
+                .overlay(
+                    Circle()
+                        .stroke(Color(red: 1.0, green: 0.92, blue: 0.78).opacity(0.85), lineWidth: 1.8)
+                        .blur(radius: 0.8)
+                )
+        }
+        .offset(x: 92, y: 122)
+    }
+}
+
+struct PerformanceModeOverlay: View {
+    @Binding var isPresented: Bool
+    @Binding var selectedMode: Int
+    let onOpenPerformanceSettings: () -> Void
+
+    private let modes: [(Int, String, String, String)] = [
+        (0, "Data Saver", "Less data", "plus.circle.dashed"),
+        (1, "Low Power", "Saves battery", "battery.75"),
+        (2, "High\nPerformance", "Smoothest", "gauge.with.dots.needle.67percent"),
+    ]
+
+    var body: some View {
+        ZStack {
+            Rectangle()
+                .fill(.ultraThinMaterial)
+                .overlay(Color.black.opacity(0.52))
+                .ignoresSafeArea()
+                .onTapGesture {
+                    withAnimation(.easeOut(duration: 0.2)) { isPresented = false }
+                }
+
+            VStack(spacing: 22) {
+                HStack(alignment: .top, spacing: 14) {
+                    ForEach(modes, id: \.0) { mode in
+                        let active = selectedMode == mode.0
+                        Button {
+                            selectedMode = mode.0
+                        } label: {
+                            VStack(spacing: 8) {
+                                Circle()
+                                    .fill(active ? Color.white.opacity(0.22) : Color.white.opacity(0.10))
+                                    .frame(width: 56, height: 56)
+                                    .overlay(
+                                        Image(systemName: mode.3)
+                                            .font(.system(size: 21, weight: .medium))
+                                            .foregroundColor(.white)
+                                    )
+                                    .overlay(
+                                        Circle().stroke(active ? Color.white.opacity(0.45) : Color.clear, lineWidth: 1.2)
+                                    )
+                                Text(mode.1)
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundColor(.white)
+                                    .multilineTextAlignment(.center)
+                                Text(mode.2)
+                                    .font(.system(size: 11.5))
+                                    .foregroundColor(.white.opacity(0.55))
+                                    .multilineTextAlignment(.center)
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
+                }
+
+                Button {
+                    isPresented = false
+                    onOpenPerformanceSettings()
+                } label: {
+                    HStack(spacing: 5) {
+                        Text("Performance settings")
+                            .font(.system(size: 14, weight: .medium))
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 11, weight: .semibold))
+                    }
+                    .foregroundColor(.white.opacity(0.78))
+                }
+            }
+            .padding(.horizontal, 22)
+            .padding(.vertical, 26)
+            .background(
+                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    .fill(Color(red: 0.11, green: 0.11, blue: 0.13).opacity(0.92))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 26, style: .continuous)
+                            .stroke(Color.white.opacity(0.12), lineWidth: 0.8)
+                    )
+            )
+            .padding(.horizontal, 36)
+            .shadow(color: .black.opacity(0.55), radius: 28, y: 12)
+        }
+    }
+}
+
 struct VenomPassCardView: View {
     let name: String
     let theme: VenomTheme
     let iconStyle: VenomIconStyle
+    var onEdit: (() -> Void)? = nil
 
     private var passId: String {
         let hash = abs(name.hashValue) % 100_000_000
         let digits = String(format: "%08d", hash)
-        return "VNM \(digits.prefix(4)) \(digits.suffix(4))"
+        return "SNR \(digits.prefix(4)) \(digits.suffix(4))"
     }
 
     private var memberSince: String {
@@ -1009,11 +1143,11 @@ struct VenomPassCardView: View {
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .stroke(
                     LinearGradient(
-                        colors: [Color.white.opacity(0.28), theme.color.opacity(0.32), Color.white.opacity(0.08)],
+                        colors: [Color.white.opacity(0.24), Color.white.opacity(0.08), Color.white.opacity(0.05)],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     ),
-                    lineWidth: 1
+                    lineWidth: 0.9
                 )
         )
         .shadow(color: .black.opacity(0.6), radius: 22, y: 10)
@@ -1022,23 +1156,33 @@ struct VenomPassCardView: View {
     private var passBackground: some View {
         ZStack {
             LinearGradient(
-                colors: [theme.color.opacity(0.45), theme.backdropColors[0], Color(red: 0.06, green: 0.06, blue: 0.08)],
+                colors: [
+                    Color(red: 0.06, green: 0.08, blue: 0.11),
+                    Color(red: 0.12, green: 0.11, blue: 0.16),
+                    Color(red: 0.05, green: 0.06, blue: 0.08),
+                ],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
             RadialGradient(
-                colors: [theme.color.opacity(0.42), .clear],
+                colors: [Color(red: 0.56, green: 0.48, blue: 0.38).opacity(0.45), .clear],
                 center: .topTrailing,
                 startRadius: 10,
-                endRadius: 210
+                endRadius: 220
+            )
+            RadialGradient(
+                colors: [Color(red: 0.16, green: 0.34, blue: 0.36).opacity(0.24), .clear],
+                center: .topLeading,
+                startRadius: 10,
+                endRadius: 200
             )
             Image("VenomLogo")
                 .resizable()
                 .scaledToFit()
-                .frame(width: 130, height: 130)
-                .opacity(0.08)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                .padding(10)
+                .frame(width: 132, height: 132)
+                .opacity(0.09)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                .padding(.trailing, 14)
         }
     }
 
@@ -1063,7 +1207,7 @@ struct VenomPassCardView: View {
             Spacer()
             Text(passId)
                 .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
-                .foregroundColor(.white.opacity(0.58))
+                .foregroundColor(.white.opacity(0.62))
         }
     }
 
@@ -1072,10 +1216,16 @@ struct VenomPassCardView: View {
         let initial = String(displayHolder.prefix(1)).uppercased()
         return HStack(spacing: 14) {
             Circle()
-                .fill(theme.color.opacity(0.28))
-                .frame(width: 50, height: 50)
-                .overlay(Text(initial).font(.system(size: 22, weight: .bold)).foregroundColor(.white))
-                .overlay(Circle().stroke(Color.white.opacity(0.28), lineWidth: 1))
+                .fill(
+                    LinearGradient(
+                        colors: [Color(red: 0.96, green: 0.92, blue: 0.82), Color(red: 0.64, green: 0.56, blue: 0.44)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .frame(width: 52, height: 52)
+                .overlay(Text(initial).font(.system(size: 22, weight: .medium)).foregroundColor(.white))
+                .overlay(Circle().stroke(Color.white.opacity(0.35), lineWidth: 0.8))
 
             VStack(alignment: .leading, spacing: 3) {
                 Text("HOLDER")
@@ -1083,36 +1233,46 @@ struct VenomPassCardView: View {
                     .tracking(1.4)
                     .foregroundColor(.white.opacity(0.5))
                 Text(displayHolder)
-                    .font(.system(size: 20, weight: .bold))
+                    .font(.system(size: 21, weight: .medium))
                     .foregroundColor(.white)
                     .lineLimit(1)
             }
             Spacer()
+            if let onEdit {
+                Button(action: onEdit) {
+                    Image(systemName: "pencil")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(.white.opacity(0.85))
+                        .frame(width: 34, height: 34)
+                        .background(Color.white.opacity(0.14))
+                        .clipShape(Circle())
+                }
+            }
         }
     }
 
     private func barHeight(for index: Int) -> CGFloat {
-        CGFloat(6 + ((index * 7 + name.count * 3) % 16))
+        CGFloat(7 + ((index * 7 + name.count * 3) % 15))
     }
 
     private var passFooterRow: some View {
-        HStack(alignment: .bottom) {
-            VStack(alignment: .leading, spacing: 2) {
+        HStack(alignment: .bottom, spacing: 10) {
+            HStack(spacing: 2.5) {
+                ForEach(0..<30, id: \.self) { i in
+                    Capsule()
+                        .fill(Color.white.opacity(0.75))
+                        .frame(width: 2.1, height: barHeight(for: i))
+                }
+            }
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 2) {
                 Text("MEMBER SINCE")
                     .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
-                    .tracking(1.2)
+                    .tracking(1.0)
                     .foregroundColor(.white.opacity(0.45))
                 Text(memberSince)
                     .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundColor(.white.opacity(0.85))
-            }
-            Spacer()
-            HStack(spacing: 2.5) {
-                ForEach(0..<18, id: \.self) { i in
-                    Capsule()
-                        .fill(Color.white.opacity(0.48))
-                        .frame(width: 2.2, height: barHeight(for: i))
-                }
+                    .foregroundColor(.white.opacity(0.88))
             }
         }
     }
@@ -1127,7 +1287,14 @@ struct OnboardingView: View {
 
     var body: some View {
         ZStack {
-            ThemeBackdropView(theme: library.theme)
+            Color(red: 0.02, green: 0.02, blue: 0.03).ignoresSafeArea()
+            RadialGradient(
+                colors: [library.theme.color.opacity(0.26), .clear],
+                center: UnitPoint(x: 0.82, y: 0.14),
+                startRadius: 12,
+                endRadius: 340
+            )
+            .ignoresSafeArea()
 
             VStack(spacing: 0) {
                 if step == 0 {
@@ -1199,7 +1366,7 @@ struct OnboardingView: View {
     private var welcomeStep: some View {
         VStack(alignment: .leading, spacing: 0) {
             Spacer().frame(height: 58)
-            Text("VENOM · V2.1.64")
+            Text("VENOM · V2.1.66")
                 .font(.system(size: 11, weight: .semibold, design: .monospaced))
                 .tracking(1.6)
                 .foregroundColor(.white.opacity(0.55))

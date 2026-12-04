@@ -615,8 +615,8 @@ struct SettingsSheet: View {
                     .padding(.top, 8)
 
                     Text("Settings")
-                        .font(.system(size: 34, weight: .bold))
-                        .tracking(-0.5)
+                        .font(.system(size: 34, weight: .regular))
+                        .tracking(-0.4)
                         .foregroundColor(.white)
 
                     HStack(spacing: 10) {
@@ -678,7 +678,9 @@ struct SettingsSheet: View {
                             .padding(14)
                         }
                     }
-                    .liquidGlass(enabled: library.liquidGlass, cornerRadius: 20, tint: library.theme.color)
+                    .background(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.95))
+                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.white.opacity(0.06), lineWidth: 0.7))
 
                     VStack(alignment: .leading, spacing: 8) {
                         Text("AUDIO QUALITY")
@@ -739,7 +741,9 @@ struct SettingsSheet: View {
                             }
                             .padding(14)
                         }
-                        .liquidGlass(enabled: library.liquidGlass, cornerRadius: 20, tint: library.theme.color)
+                        .background(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.95))
+                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.white.opacity(0.06), lineWidth: 0.7))
                     }
 
                     VStack(alignment: .leading, spacing: 10) {
@@ -775,7 +779,9 @@ struct SettingsSheet: View {
                                         .padding(14)
                                     }
                                     .frame(height: 106)
-                                    .liquidGlass(enabled: library.liquidGlass, cornerRadius: 20, tint: tile.color)
+                                    .background(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.95))
+                                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.white.opacity(0.06), lineWidth: 0.7))
                                 }
                             }
                         }
