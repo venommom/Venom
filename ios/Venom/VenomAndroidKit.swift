@@ -338,7 +338,7 @@ struct AMessageState: View {
                         .foregroundColor(.black)
                         .padding(.horizontal, 24)
                         .frame(height: 40)
-                        .background(VenomPalette.accent)
+                        .background(APalette.accent)
                         .clipShape(Capsule())
                 }
                 .buttonStyle(PressScaleButtonStyle())
