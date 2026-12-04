@@ -66,9 +66,30 @@ enum RepeatMode: Int, CaseIterable {
     case off = 0
     case all = 1
     case one = 2
+    func next() -> RepeatMode { RepeatMode(rawValue: (rawValue + 1) % 3) ?? .off }
+}
 
-    func next() -> RepeatMode {
-        RepeatMode(rawValue: (rawValue + 1) % 3) ?? .off
+enum EQPreset: String, CaseIterable, Identifiable {
+    case flat = "Flat"
+    case bass = "Bass Boost"
+    case pop = "Pop"
+    case rock = "Rock"
+    case vocal = "Vocal"
+    case electronic = "Electronic"
+    case lateNight = "Late Night"
+
+    var id: String { rawValue }
+
+    var bands: [Double] {
+        switch self {
+        case .flat: return [0, 0, 0, 0, 0]
+        case .bass: return [6, 4, 0, -1, 1]
+        case .pop: return [2, 3, 1, 3, 2]
+        case .rock: return [4, 2, -1, 3, 4]
+        case .vocal: return [-2, 1, 4, 3, 1]
+        case .electronic: return [5, 3, 0, 2, 5]
+        case .lateNight: return [3, 2, 1, -1, -2]
+        }
     }
 }
 
@@ -83,15 +104,20 @@ struct VenomTrack: Identifiable, Codable, Equatable, Hashable {
     let duration: String?
     let type: String?
     let audioUrl: String?
+    var localFileName: String?
 
     var playableId: String? {
         if let v = videoId, !v.isEmpty { return v }
-        if type == nil || type == "song" { return id.isEmpty ? nil : id }
+        if type == nil || type == "song" || type == "local" { return id.isEmpty ? nil : id }
         return nil
     }
 
     var isSong: Bool {
-        playableId != nil && (type == nil || type == "song")
+        playableId != nil && (type == nil || type == "song" || type == "local")
+    }
+
+    var isLocal: Bool {
+        type == "local" || (localFileName != nil && !(localFileName ?? "").isEmpty)
     }
 
     var coverURL: URL? {
@@ -104,19 +130,28 @@ struct VenomTrack: Identifiable, Codable, Equatable, Hashable {
     }
 }
 
+struct VenomPlaylist: Identifiable, Codable, Equatable {
+    let id: String
+    var name: String
+    var tracks: [VenomTrack]
+    var createdAt: Date
+}
+
+struct VenomSession: Codable {
+    let token: String
+    let username: String
+    let displayName: String
+    let email: String?
+}
+
 struct HomeSection: Identifiable, Codable {
     var id: String { title }
     let title: String
     let items: [VenomTrack]
 }
 
-struct HomeResponse: Codable {
-    let sections: [HomeSection]
-}
-
-struct SearchResponse: Codable {
-    let items: [VenomTrack]
-}
+struct HomeResponse: Codable { let sections: [HomeSection] }
+struct SearchResponse: Codable { let items: [VenomTrack] }
 
 struct CollectionResponse: Codable {
     let title: String?
@@ -124,10 +159,7 @@ struct CollectionResponse: Codable {
     let cover: String?
     let items: [VenomTrack]?
     let tracks: [VenomTrack]?
-
-    var allTracks: [VenomTrack] {
-        items ?? tracks ?? []
-    }
+    var allTracks: [VenomTrack] { items ?? tracks ?? [] }
 }
 
 struct LyricLine: Identifiable, Equatable {
@@ -150,34 +182,173 @@ struct RadioStation: Identifiable {
     let colors: [Color]
 }
 
+struct AuthAPIUser: Codable {
+    let username: String?
+    let displayName: String?
+    let email: String?
+}
+
+struct AuthAPIResponse: Codable {
+    let token: String?
+    let user: AuthAPIUser?
+    let message: String?
+}
+
+struct PartyMemberInfo: Identifiable, Codable {
+    let userId: String
+    let displayName: String
+    let isHost: Bool?
+    var id: String { userId }
+}
+
+struct PlayStatEntry: Codable {
+    let track: VenomTrack
+    var playCount: Int
+    var totalSeconds: Double
+}
+
+@MainActor
 final class LibraryStore: ObservableObject {
     @Published var liked: [VenomTrack] = []
     @Published var history: [VenomTrack] = []
+    @Published var downloads: [VenomTrack] = []
+    @Published var localTracks: [VenomTrack] = []
+    @Published var playlists: [VenomPlaylist] = []
     @Published var searchHistory: [String] = []
+    @Published var downloadingIds: Set<String> = []
+    @Published var stats: [String: PlayStatEntry] = [:]
+    @Published var session: VenomSession?
+    @Published var eqPreset: EQPreset = .flat {
+        didSet {
+            eqBands = eqPreset.bands
+            UserDefaults.standard.set(eqPreset.rawValue, forKey: eqKey)
+        }
+    }
+    @Published var eqBands: [Double] = [0, 0, 0, 0, 0]
+    @Published var crossfadeSeconds: Double = 0 {
+        didSet { UserDefaults.standard.set(crossfadeSeconds, forKey: crossfadeKey) }
+    }
     @Published var theme: VenomTheme = .red {
         didSet { UserDefaults.standard.set(theme.rawValue, forKey: themeKey) }
     }
 
     private let likedKey = "venom_ios_liked_v1"
     private let historyKey = "venom_ios_history_v1"
+    private let downloadsKey = "venom_ios_downloads_v1"
+    private let localKey = "venom_ios_local_v1"
+    private let playlistsKey = "venom_ios_playlists_v1"
     private let searchKey = "venom_ios_searches_v1"
+    private let statsKey = "venom_ios_stats_v1"
+    private let sessionKey = "venom_ios_session_v1"
     private let themeKey = "venom_ios_theme_v2"
+    private let eqKey = "venom_ios_eq_v1"
+    private let crossfadeKey = "venom_ios_crossfade_v1"
+
+    var downloadsDirectory: URL {
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let dir = docs.appendingPathComponent("VenomDownloads", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
+    var localAudioDirectory: URL {
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let dir = docs.appendingPathComponent("VenomLocalAudio", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
 
     init() {
-        if let raw = UserDefaults.standard.data(forKey: likedKey),
-           let decoded = try? JSONDecoder().decode([VenomTrack].self, from: raw) {
-            liked = decoded
+        liked = loadJSON([VenomTrack].self, key: likedKey) ?? []
+        history = loadJSON([VenomTrack].self, key: historyKey) ?? []
+        downloads = loadJSON([VenomTrack].self, key: downloadsKey) ?? []
+        localTracks = loadJSON([VenomTrack].self, key: localKey) ?? []
+        playlists = loadJSON([VenomPlaylist].self, key: playlistsKey) ?? []
+        stats = loadJSON([String: PlayStatEntry].self, key: statsKey) ?? [:]
+        session = loadJSON(VenomSession.self, key: sessionKey)
+        searchHistory = UserDefaults.standard.stringArray(forKey: searchKey) ?? []
+        if let t = UserDefaults.standard.string(forKey: themeKey), let parsed = VenomTheme(rawValue: t) { theme = parsed }
+        if let e = UserDefaults.standard.string(forKey: eqKey), let parsed = EQPreset(rawValue: e) {
+            eqPreset = parsed
+            eqBands = parsed.bands
         }
-        if let raw = UserDefaults.standard.data(forKey: historyKey),
-           let decoded = try? JSONDecoder().decode([VenomTrack].self, from: raw) {
-            history = decoded
+        crossfadeSeconds = UserDefaults.standard.double(forKey: crossfadeKey)
+    }
+
+    func localFileURL(for track: VenomTrack) -> URL? {
+        if let fname = track.localFileName, !fname.isEmpty {
+            let p1 = downloadsDirectory.appendingPathComponent(fname)
+            if FileManager.default.fileExists(atPath: p1.path) { return p1 }
+            let p2 = localAudioDirectory.appendingPathComponent(fname)
+            if FileManager.default.fileExists(atPath: p2.path) { return p2 }
         }
-        if let saved = UserDefaults.standard.stringArray(forKey: searchKey) {
-            searchHistory = saved
+        if let vid = track.playableId {
+            let p = downloadsDirectory.appendingPathComponent("\(vid).m4a")
+            if FileManager.default.fileExists(atPath: p.path) { return p }
         }
-        if let t = UserDefaults.standard.string(forKey: themeKey),
-           let parsed = VenomTheme(rawValue: t) {
-            theme = parsed
+        return nil
+    }
+
+    func isDownloaded(_ track: VenomTrack) -> Bool {
+        localFileURL(for: track) != nil
+    }
+
+    func downloadTrack(_ track: VenomTrack) {
+        guard let vid = track.playableId, !downloadingIds.contains(vid), !isDownloaded(track) else { return }
+        guard let url = VenomAPI.shared.streamURL(for: vid) else { return }
+        downloadingIds.insert(vid)
+        Task {
+            defer { downloadingIds.remove(vid) }
+            do {
+                let (tempURL, _) = try await URLSession.shared.download(from: url)
+                let fname = "\(vid).m4a"
+                let dest = downloadsDirectory.appendingPathComponent(fname)
+                try? FileManager.default.removeItem(at: dest)
+                try FileManager.default.moveItem(at: tempURL, to: dest)
+                var saved = track
+                saved.localFileName = fname
+                downloads.removeAll { $0.id == saved.id }
+                downloads.insert(saved, at: 0)
+                saveJSON(downloads, key: downloadsKey)
+            } catch {}
+        }
+    }
+
+    func removeDownload(_ track: VenomTrack) {
+        if let url = localFileURL(for: track) {
+            try? FileManager.default.removeItem(at: url)
+        }
+        downloads.removeAll { $0.id == track.id }
+        saveJSON(downloads, key: downloadsKey)
+    }
+
+    func importLocalAudio(urls: [URL]) {
+        for url in urls {
+            let accessing = url.startAccessingSecurityScopedResource()
+            defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+            let cleanName = url.lastPathComponent
+            let dest = localAudioDirectory.appendingPathComponent(cleanName)
+            do {
+                try? FileManager.default.removeItem(at: dest)
+                try FileManager.default.copyItem(at: url, to: dest)
+                let title = url.deletingPathExtension().lastPathComponent
+                let track = VenomTrack(
+                    id: "local_\(cleanName)",
+                    videoId: nil,
+                    browseId: nil,
+                    playlistId: nil,
+                    title: title,
+                    artist: "Local Audio",
+                    cover: nil,
+                    duration: nil,
+                    type: "local",
+                    audioUrl: nil,
+                    localFileName: cleanName
+                )
+                localTracks.removeAll { $0.id == track.id }
+                localTracks.insert(track, at: 0)
+                saveJSON(localTracks, key: localKey)
+            } catch {}
         }
     }
 
@@ -191,16 +362,48 @@ final class LibraryStore: ObservableObject {
         } else {
             liked.insert(track, at: 0)
         }
-        persist(liked, key: likedKey)
+        saveJSON(liked, key: likedKey)
+        if let tok = session?.token, track.isSong {
+            Task { await VenomAPI.shared.syncToggleLike(track: track, token: tok) }
+        }
     }
 
     func recordPlay(_ track: VenomTrack) {
         history.removeAll { $0.id == track.id }
         history.insert(track, at: 0)
-        if history.count > 50 {
-            history = Array(history.prefix(50))
+        if history.count > 60 { history = Array(history.prefix(60)) }
+        saveJSON(history, key: historyKey)
+
+        var entry = stats[track.id] ?? PlayStatEntry(track: track, playCount: 0, totalSeconds: 0)
+        entry.playCount += 1
+        entry.totalSeconds += 195
+        stats[track.id] = entry
+        saveJSON(stats, key: statsKey)
+
+        if let tok = session?.token, track.isSong {
+            Task { await VenomAPI.shared.syncHistory(track: track, token: tok) }
         }
-        persist(history, key: historyKey)
+    }
+
+    func createPlaylist(name: String) {
+        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        let pl = VenomPlaylist(id: UUID().uuidString, name: clean, tracks: [], createdAt: Date())
+        playlists.insert(pl, at: 0)
+        saveJSON(playlists, key: playlistsKey)
+    }
+
+    func addTrack(_ track: VenomTrack, to playlistId: String) {
+        guard let idx = playlists.firstIndex(where: { $0.id == playlistId }) else { return }
+        if !playlists[idx].tracks.contains(where: { $0.id == track.id }) {
+            playlists[idx].tracks.append(track)
+            saveJSON(playlists, key: playlistsKey)
+        }
+    }
+
+    func deletePlaylist(id: String) {
+        playlists.removeAll { $0.id == id }
+        saveJSON(playlists, key: playlistsKey)
     }
 
     func recordSearch(_ term: String) {
@@ -208,22 +411,45 @@ final class LibraryStore: ObservableObject {
         guard !clean.isEmpty else { return }
         searchHistory.removeAll { $0.caseInsensitiveCompare(clean) == .orderedSame }
         searchHistory.insert(clean, at: 0)
-        if searchHistory.count > 12 {
-            searchHistory = Array(searchHistory.prefix(12))
-        }
+        if searchHistory.count > 12 { searchHistory = Array(searchHistory.prefix(12)) }
         UserDefaults.standard.set(searchHistory, forKey: searchKey)
+    }
+
+    func setSession(_ newSession: VenomSession?) {
+        session = newSession
+        if let s = newSession {
+            saveJSON(s, key: sessionKey)
+        } else {
+            UserDefaults.standard.removeObject(forKey: sessionKey)
+        }
     }
 
     func clearHistory() {
         history = []
         searchHistory = []
+        stats = [:]
         UserDefaults.standard.removeObject(forKey: historyKey)
         UserDefaults.standard.removeObject(forKey: searchKey)
+        UserDefaults.standard.removeObject(forKey: statsKey)
     }
 
-    private func persist(_ items: [VenomTrack], key: String) {
-        if let encoded = try? JSONEncoder().encode(items) {
-            UserDefaults.standard.set(encoded, forKey: key)
+    var totalPlayCount: Int { stats.values.reduce(0) { $0 + $1.playCount } }
+    var totalMinutesListened: Int { Int(stats.values.reduce(0.0) { $0 + $1.totalSeconds } / 60.0) }
+    var topTracks: [PlayStatEntry] { stats.values.sorted { $0.playCount > $1.playCount } }
+    var topArtist: String {
+        var counts: [String: Int] = [:]
+        for e in stats.values { counts[e.track.displayArtist, default: 0] += e.playCount }
+        return counts.max(by: { $0.value < $1.value })?.key ?? "Venom"
+    }
+
+    private func loadJSON<T: Decodable>(_ type: T.Type, key: String) -> T? {
+        guard let data = UserDefaults.standard.data(forKey: key) else { return nil }
+        return try? JSONDecoder().decode(type, from: data)
+    }
+
+    private func saveJSON<T: Encodable>(_ value: T, key: String) {
+        if let data = try? JSONEncoder().encode(value) {
+            UserDefaults.standard.set(data, forKey: key)
         }
     }
 }
@@ -232,6 +458,7 @@ final class VenomAPI {
     static let shared = VenomAPI()
 
     let baseURL = "https://venom.mom"
+    let wsBaseURL = "wss://venom.mom"
     private let appKey = "vnm_live_9f8e7d6c5b4a39281716f5e4d3c2b1a0987654321fedcba0"
     private let clientId = "venom-ios"
 
@@ -246,21 +473,34 @@ final class VenomAPI {
         URL(string: "\(baseURL)/api/music/stream/\(videoId)")
     }
 
-    private func signedRequest(method: String, pathWithQuery: String) -> URLRequest? {
-        guard let url = URL(string: baseURL + pathWithQuery) else { return nil }
-        let cleanPath = pathWithQuery.split(separator: "?", maxSplits: 1).first.map(String.init) ?? pathWithQuery
+    func signedHeaders(method: String, path: String, token: String? = nil) -> [String: String] {
+        let cleanPath = path.split(separator: "?", maxSplits: 1).first.map(String.init) ?? path
         let ts = String(Int64(Date().timeIntervalSince1970 * 1000))
         let payload = "\(method.uppercased()):\(cleanPath):\(ts)"
         let key = SymmetricKey(data: Data(appKey.utf8))
         let mac = HMAC<SHA256>.authenticationCode(for: Data(payload.utf8), using: key)
         let sig = mac.map { String(format: "%02x", $0) }.joined()
+        var h: [String: String] = [
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+            "X-Venom-Client": clientId,
+            "X-Venom-Timestamp": ts,
+            "X-Venom-Signature": sig,
+        ]
+        if let tok = token, !tok.isEmpty { h["Authorization"] = "Bearer \(tok)" }
+        return h
+    }
 
+    private func signedRequest(method: String, pathWithQuery: String, token: String? = nil, body: [String: Any]? = nil) -> URLRequest? {
+        guard let url = URL(string: baseURL + pathWithQuery) else { return nil }
         var req = URLRequest(url: url)
         req.httpMethod = method.uppercased()
-        req.setValue("application/json", forHTTPHeaderField: "Accept")
-        req.setValue(clientId, forHTTPHeaderField: "X-Venom-Client")
-        req.setValue(ts, forHTTPHeaderField: "X-Venom-Timestamp")
-        req.setValue(sig, forHTTPHeaderField: "X-Venom-Signature")
+        for (k, v) in signedHeaders(method: method, path: pathWithQuery, token: token) {
+            req.setValue(v, forHTTPHeaderField: k)
+        }
+        if let body {
+            req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        }
         return req
     }
 
@@ -285,18 +525,80 @@ final class VenomAPI {
 
     func fetchCollection(track: VenomTrack) async throws -> [VenomTrack] {
         let path: String
-        if let b = track.browseId, !b.isEmpty, track.type == "album" {
-            path = "/api/music/album/\(b)"
-        } else if let p = track.playlistId, !p.isEmpty {
-            path = "/api/music/playlist/\(p)"
-        } else if let b = track.browseId, !b.isEmpty {
-            path = "/api/music/playlist/\(b)"
-        } else {
-            return []
-        }
+        if let b = track.browseId, !b.isEmpty, track.type == "album" { path = "/api/music/album/\(b)" }
+        else if let p = track.playlistId, !p.isEmpty { path = "/api/music/playlist/\(p)" }
+        else if let b = track.browseId, !b.isEmpty { path = "/api/music/playlist/\(b)" }
+        else { return [] }
         guard let req = signedRequest(method: "GET", pathWithQuery: path) else { return [] }
         let (data, _) = try await session.data(for: req)
         return try JSONDecoder().decode(CollectionResponse.self, from: data).allTracks.filter { $0.isSong }
+    }
+
+    func login(identifier: String, password: String) async throws -> VenomSession {
+        guard let req = signedRequest(method: "POST", pathWithQuery: "/api/auth/login", body: ["identifier": identifier, "password": password]) else {
+            throw URLError(.badURL)
+        }
+        let (data, resp) = try await session.data(for: req)
+        let decoded = try JSONDecoder().decode(AuthAPIResponse.self, from: data)
+        guard (resp as? HTTPURLResponse)?.statusCode == 200, let tok = decoded.token else {
+            throw NSError(domain: "VenomAuth", code: 401, userInfo: [NSLocalizedDescriptionKey: decoded.message ?? "Login failed"])
+        }
+        let uname = decoded.user?.username ?? identifier
+        return VenomSession(token: tok, username: uname, displayName: decoded.user?.displayName ?? uname, email: decoded.user?.email)
+    }
+
+    func register(email: String, username: String, password: String) async throws -> VenomSession {
+        let body: [String: Any] = ["email": email, "username": username, "password": password, "displayName": username]
+        guard let req = signedRequest(method: "POST", pathWithQuery: "/api/auth/register", body: body) else {
+            throw URLError(.badURL)
+        }
+        let (data, resp) = try await session.data(for: req)
+        let decoded = try JSONDecoder().decode(AuthAPIResponse.self, from: data)
+        let status = (resp as? HTTPURLResponse)?.statusCode ?? 500
+        guard (200...299).contains(status), let tok = decoded.token else {
+            throw NSError(domain: "VenomAuth", code: status, userInfo: [NSLocalizedDescriptionKey: decoded.message ?? "Registration failed"])
+        }
+        let uname = decoded.user?.username ?? username
+        return VenomSession(token: tok, username: uname, displayName: decoded.user?.displayName ?? uname, email: email)
+    }
+
+    func syncToggleLike(track: VenomTrack, token: String) async {
+        let body: [String: Any] = ["trackId": track.id, "title": track.title, "artist": track.displayArtist, "cover": track.cover ?? ""]
+        guard let req = signedRequest(method: "POST", pathWithQuery: "/api/library/likes/toggle", token: token, body: body) else { return }
+        _ = try? await session.data(for: req)
+    }
+
+    func syncHistory(track: VenomTrack, token: String) async {
+        let body: [String: Any] = ["trackId": track.id, "title": track.title, "artist": track.displayArtist, "cover": track.cover ?? ""]
+        guard let req = signedRequest(method: "POST", pathWithQuery: "/api/library/history", token: token, body: body) else { return }
+        _ = try? await session.data(for: req)
+    }
+
+    func createParty(displayName: String) async throws -> (String, String) {
+        let body: [String: Any] = ["displayName": displayName]
+        guard let req = signedRequest(method: "POST", pathWithQuery: "/api/parties", body: body) else { throw URLError(.badURL) }
+        let (data, resp) = try await session.data(for: req)
+        guard let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              (200...299).contains((resp as? HTTPURLResponse)?.statusCode ?? 500),
+              let code = obj["code"] as? String,
+              let token = obj["token"] as? String else {
+            throw NSError(domain: "VenomParty", code: 500, userInfo: [NSLocalizedDescriptionKey: "Could not create party"])
+        }
+        return (code, token)
+    }
+
+    func joinParty(code: String, displayName: String) async throws -> (String, String) {
+        let clean = code.uppercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        let body: [String: Any] = ["displayName": displayName]
+        guard let req = signedRequest(method: "POST", pathWithQuery: "/api/parties/\(clean)/join", body: body) else { throw URLError(.badURL) }
+        let (data, resp) = try await session.data(for: req)
+        guard let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              (200...299).contains((resp as? HTTPURLResponse)?.statusCode ?? 500),
+              let joinedCode = obj["code"] as? String,
+              let token = obj["token"] as? String else {
+            throw NSError(domain: "VenomParty", code: 404, userInfo: [NSLocalizedDescriptionKey: "Party not found"])
+        }
+        return (joinedCode, token)
     }
 
     func fetchLyrics(title: String, artist: String) async -> ([LyricLine], String?) {
@@ -307,7 +609,7 @@ final class VenomAPI {
         ]
         guard let url = comps?.url else { return ([], nil) }
         var req = URLRequest(url: url)
-        req.setValue("Venom-iOS/2.1.58", forHTTPHeaderField: "User-Agent")
+        req.setValue("Venom-iOS/2.1.59", forHTTPHeaderField: "User-Agent")
         do {
             let (data, resp) = try await session.data(for: req)
             guard (resp as? HTTPURLResponse)?.statusCode == 200 else { return ([], nil) }
@@ -347,6 +649,124 @@ final class VenomAPI {
 }
 
 @MainActor
+final class PartyEngine: ObservableObject {
+    @Published var partyCode: String?
+    @Published var isConnected: Bool = false
+    @Published var members: [PartyMemberInfo] = []
+    @Published var statusMessage: String = ""
+
+    weak var audio: AudioEngine?
+    private var wsTask: URLSessionWebSocketTask?
+    private var receiveTask: Task<Void, Never>?
+
+    func createRoom(displayName: String) async {
+        statusMessage = "Creating room..."
+        do {
+            let (code, token) = try await VenomAPI.shared.createParty(displayName: displayName)
+            connect(code: code, token: token)
+        } catch {
+            statusMessage = error.localizedDescription
+        }
+    }
+
+    func joinRoom(code: String, displayName: String) async {
+        statusMessage = "Joining room..."
+        do {
+            let (joined, token) = try await VenomAPI.shared.joinParty(code: code, displayName: displayName)
+            connect(code: joined, token: token)
+        } catch {
+            statusMessage = error.localizedDescription
+        }
+    }
+
+    private func connect(code: String, token: String) {
+        leaveRoom()
+        partyCode = code
+        let wsPath = "/ws/parties/\(code)"
+        guard let url = URL(string: "\(VenomAPI.shared.wsBaseURL)\(wsPath)?token=\(token)") else { return }
+        var req = URLRequest(url: url)
+        for (k, v) in VenomAPI.shared.signedHeaders(method: "GET", path: wsPath) {
+            req.setValue(v, forHTTPHeaderField: k)
+        }
+        let task = URLSession.shared.webSocketTask(with: req)
+        wsTask = task
+        task.resume()
+        isConnected = true
+        statusMessage = "Connected to \(code)"
+        receiveTask = Task { [weak self] in
+            await self?.listenLoop()
+        }
+    }
+
+    func leaveRoom() {
+        receiveTask?.cancel()
+        wsTask?.cancel(with: .goingAway, reason: nil)
+        wsTask = nil
+        partyCode = nil
+        isConnected = false
+        members = []
+        statusMessage = ""
+    }
+
+    func sendControl(action: String, extra: [String: Any] = [:]) {
+        guard isConnected, let wsTask else { return }
+        var frame: [String: Any] = ["type": "control", "action": action]
+        for (k, v) in extra { frame[k] = v }
+        if let data = try? JSONSerialization.data(withJSONObject: frame),
+           let str = String(data: data, encoding: .utf8) {
+            wsTask.send(.string(str)) { _ in }
+        }
+    }
+
+    private func listenLoop() async {
+        while let wsTask, !Task.isCancelled {
+            do {
+                let msg = try await wsTask.receive()
+                if case .string(let text) = msg,
+                   let data = text.data(using: .utf8),
+                   let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                   let type = obj["type"] as? String {
+                    handleFrame(type: type, obj: obj)
+                }
+            } catch {
+                isConnected = false
+                statusMessage = "Disconnected"
+                break
+            }
+        }
+    }
+
+    private func handleFrame(type: String, obj: [String: Any]) {
+        if type == "welcome", let party = obj["party"] as? [String: Any], let mems = party["members"] as? [[String: Any]] {
+            parseMembers(mems)
+        } else if type == "members", let mems = obj["members"] as? [[String: Any]] {
+            parseMembers(mems)
+        } else if type == "state", let state = obj["state"] as? [String: Any] {
+            if let playing = state["isPlaying"] as? Bool {
+                if playing { audio?.resume() } else { audio?.pause() }
+            }
+            if let posMs = state["positionMs"] as? Double {
+                let sec = posMs / 1000.0
+                if let cur = audio?.currentTime, abs(cur - sec) > 2.5 {
+                    audio?.seek(to: sec)
+                }
+            }
+        }
+    }
+
+    private func parseMembers(_ raw: [[String: Any]]) {
+        members = raw.compactMap { m in
+            guard let id = m["userId"] as? String else { return nil }
+            return PartyMemberInfo(
+                userId: id,
+                displayName: (m["displayName"] as? String) ?? "Listener",
+                isHost: m["isHost"] as? Bool
+            )
+        }
+    }
+}
+
+@MainActor
 final class AudioEngine: ObservableObject {
     @Published var currentTrack: VenomTrack?
     @Published var queue: [VenomTrack] = []
@@ -360,6 +780,7 @@ final class AudioEngine: ObservableObject {
     @Published var syncedLyrics: [LyricLine] = []
     @Published var plainLyrics: String?
     @Published var lyricsLoading: Bool = false
+    @Published var sleepTimerMinutes: Int = 0
 
     weak var library: LibraryStore?
 
@@ -369,6 +790,7 @@ final class AudioEngine: ObservableObject {
     private var artworkTask: Task<Void, Never>?
     private var lyricsTask: Task<Void, Never>?
     private var relatedTask: Task<Void, Never>?
+    private var sleepTask: Task<Void, Never>?
 
     init() {
         player.automaticallyWaitsToMinimizeStalling = true
@@ -377,6 +799,19 @@ final class AudioEngine: ObservableObject {
         try? session.setActive(true)
         setupRemoteCommands()
         setupTimeObserver()
+    }
+
+    func setSleepTimer(minutes: Int) {
+        sleepTask?.cancel()
+        sleepTimerMinutes = minutes
+        guard minutes > 0 else { return }
+        sleepTask = Task {
+            try? await Task.sleep(nanoseconds: UInt64(minutes) * 60_000_000_000)
+            if !Task.isCancelled {
+                pause()
+                sleepTimerMinutes = 0
+            }
+        }
     }
 
     private func setupTimeObserver() {
@@ -418,7 +853,7 @@ final class AudioEngine: ObservableObject {
             currentIndex = 0
         }
         startCurrentTrack()
-        if queue.count <= 1, let vid = track.playableId {
+        if queue.count <= 1, !track.isLocal, let vid = track.playableId {
             loadRelatedQueue(videoId: vid)
         }
     }
@@ -429,24 +864,24 @@ final class AudioEngine: ObservableObject {
         startCurrentTrack()
     }
 
-    func dismissPlayer() {
-        player.pause()
-        player.replaceCurrentItem(with: nil)
-        currentTrack = nil
-        isPlaying = false
-        isBuffering = false
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
-    }
-
     private func startCurrentTrack() {
         guard currentIndex >= 0 && currentIndex < queue.count else { return }
         let track = queue[currentIndex]
-        guard let vid = track.playableId, let url = VenomAPI.shared.streamURL(for: vid) else { return }
+
+        let resolvedURL: URL?
+        if let offline = library?.localFileURL(for: track) {
+            resolvedURL = offline
+        } else if let vid = track.playableId {
+            resolvedURL = VenomAPI.shared.streamURL(for: vid)
+        } else {
+            resolvedURL = nil
+        }
+        guard let url = resolvedURL else { return }
 
         currentTrack = track
         currentTime = 0
         duration = 0
-        isBuffering = true
+        isBuffering = !url.isFileURL
         library?.recordPlay(track)
 
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
@@ -460,7 +895,19 @@ final class AudioEngine: ObservableObject {
         }
 
         player.replaceCurrentItem(with: item)
-        player.play()
+        if let cf = library?.crossfadeSeconds, cf > 0 {
+            player.volume = 0.05
+            player.play()
+            Task {
+                for step in 1...10 {
+                    try? await Task.sleep(nanoseconds: UInt64((cf / 10.0) * 1_000_000_000))
+                    player.volume = Float(step) / 10.0
+                }
+            }
+        } else {
+            player.volume = 1.0
+            player.play()
+        }
         isPlaying = true
         updateNowPlayingMetadata(track: track)
         fetchLyricsFor(track: track)

@@ -5,6 +5,7 @@ import SwiftUI
 struct VenomApp: App {
     @StateObject private var library = LibraryStore()
     @StateObject private var audio = AudioEngine()
+    @StateObject private var party = PartyEngine()
 
     init() {
         let session = AVAudioSession.sharedInstance()
@@ -17,9 +18,11 @@ struct VenomApp: App {
             VenomRootView()
                 .environmentObject(audio)
                 .environmentObject(library)
+                .environmentObject(party)
                 .preferredColorScheme(.dark)
                 .onAppear {
                     audio.library = library
+                    party.audio = audio
                 }
         }
     }

@@ -151,6 +151,7 @@ struct NowPlayingView: View {
 
     @State private var showLyrics = false
     @State private var showQueue = false
+    @State private var showEQ = false
     @State private var isDragging = false
     @State private var dragTime: Double = 0
 
@@ -220,15 +221,35 @@ struct NowPlayingView: View {
                         Spacer()
                         if let track = audio.currentTrack {
                             let liked = library.isLiked(track)
-                            Button {
-                                library.toggleLike(track)
-                            } label: {
-                                Image(systemName: liked ? "star.fill" : "star")
-                                    .font(.system(size: 18, weight: .semibold))
-                                    .foregroundColor(liked ? accent : .white.opacity(0.8))
-                                    .frame(width: 34, height: 34)
-                                    .background(Color.white.opacity(0.1))
-                                    .clipShape(Circle())
+                            let downloaded = library.isDownloaded(track)
+                            let downloading = library.downloadingIds.contains(track.playableId ?? "")
+                            HStack(spacing: 8) {
+                                if !track.isLocal {
+                                    Button {
+                                        if downloaded { library.removeDownload(track) } else { library.downloadTrack(track) }
+                                    } label: {
+                                        if downloading {
+                                            ProgressView().tint(.white).frame(width: 34, height: 34)
+                                        } else {
+                                            Image(systemName: downloaded ? "arrow.down.circle.fill" : "arrow.down.circle")
+                                                .font(.system(size: 18, weight: .semibold))
+                                                .foregroundColor(downloaded ? accent : .white.opacity(0.8))
+                                                .frame(width: 34, height: 34)
+                                                .background(Color.white.opacity(0.1))
+                                                .clipShape(Circle())
+                                        }
+                                    }
+                                }
+                                Button {
+                                    library.toggleLike(track)
+                                } label: {
+                                    Image(systemName: liked ? "star.fill" : "star")
+                                        .font(.system(size: 18, weight: .semibold))
+                                        .foregroundColor(liked ? accent : .white.opacity(0.8))
+                                        .frame(width: 34, height: 34)
+                                        .background(Color.white.opacity(0.1))
+                                        .clipShape(Circle())
+                                }
                             }
                         }
                     }
@@ -251,6 +272,13 @@ struct NowPlayingView: View {
         }
         .sheet(isPresented: $showQueue) {
             QueueSheet()
+                .environmentObject(audio)
+                .environmentObject(library)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showEQ) {
+            EqualizerSheet()
                 .environmentObject(audio)
                 .environmentObject(library)
                 .presentationDetents([.medium, .large])
@@ -426,6 +454,15 @@ struct NowPlayingView: View {
 
             Spacer()
 
+            Button { showEQ = true } label: {
+                Image(systemName: "slider.vertical.3")
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundColor(library.eqPreset == .flat ? .white.opacity(0.65) : accent)
+                    .frame(width: 38, height: 38)
+            }
+
+            Spacer()
+
             Button { showQueue = true } label: {
                 Image(systemName: "list.bullet")
                     .font(.system(size: 20, weight: .semibold))
@@ -490,12 +527,42 @@ struct QueueSheet: View {
 
 struct SettingsSheet: View {
     @EnvironmentObject var library: LibraryStore
+    @EnvironmentObject var audio: AudioEngine
+    @EnvironmentObject var party: PartyEngine
     @Environment(\.dismiss) private var dismiss
+
+    @State private var showAccount = false
+    @State private var showParty = false
+    @State private var showReplay = false
+    @State private var showEQ = false
 
     var body: some View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 16) {
+                    VStack(spacing: 2) {
+                        settingsRow(icon: "person.crop.circle.fill", title: library.session?.displayName ?? "Venom Account", subtitle: library.session != nil ? "@\(library.session!.username) • Synced" : "Sign in to sync likes & history") {
+                            showAccount = true
+                        }
+                        Divider().background(VenomPalette.outline)
+                        settingsRow(icon: "person.2.wave.2.fill", title: "Listen Together", subtitle: party.partyCode != nil ? "Connected: \(party.partyCode!)" : "Real-time listening rooms") {
+                            showParty = true
+                        }
+                        Divider().background(VenomPalette.outline)
+                        settingsRow(icon: "chart.bar.fill", title: "Venom Replay", subtitle: "\(library.totalMinutesListened) min • \(library.totalPlayCount) plays") {
+                            showReplay = true
+                        }
+                        Divider().background(VenomPalette.outline)
+                        settingsRow(icon: "slider.vertical.3", title: "Audio & Equalizer", subtitle: "\(library.eqPreset.rawValue) • Crossfade \(Int(library.crossfadeSeconds))s") {
+                            showEQ = true
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .background(VenomPalette.surface)
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(VenomPalette.outline, lineWidth: 0.6))
+
                     VStack(alignment: .leading, spacing: 10) {
                         Text("APPEARANCE")
                             .font(.system(size: 11, weight: .bold))
@@ -547,7 +614,7 @@ struct SettingsSheet: View {
                         Text("Venom iOS")
                             .font(.system(size: 15, weight: .bold))
                             .foregroundColor(.white)
-                        Text("Version 2.1.58 (Build 58)")
+                        Text("Version 2.1.59 (Build 59)")
                             .font(.system(size: 13))
                             .foregroundColor(VenomPalette.onSurfaceVariant)
                         Text("https://venom.mom/altstore/source.json")
@@ -570,6 +637,28 @@ struct SettingsSheet: View {
                     Button("Done") { dismiss() }.foregroundColor(library.theme.color)
                 }
             }
+            .sheet(isPresented: $showAccount) { AccountSheet().environmentObject(library) }
+            .sheet(isPresented: $showParty) { ListenTogetherSheet().environmentObject(party).environmentObject(library) }
+            .sheet(isPresented: $showReplay) { ReplaySheet().environmentObject(library).environmentObject(audio) }
+            .sheet(isPresented: $showEQ) { EqualizerSheet().environmentObject(library).environmentObject(audio) }
+        }
+    }
+
+    private func settingsRow(icon: String, title: String, subtitle: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .font(.system(size: 19))
+                    .foregroundColor(library.theme.color)
+                    .frame(width: 28)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.system(size: 15, weight: .semibold)).foregroundColor(.white)
+                    Text(subtitle).font(.system(size: 12.5)).foregroundColor(VenomPalette.onSurfaceVariant)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundColor(VenomPalette.onSurfaceVariant)
+            }
+            .padding(.vertical, 10)
         }
     }
 }

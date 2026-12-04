@@ -3,10 +3,13 @@ import SwiftUI
 struct VenomRootView: View {
     @EnvironmentObject var audio: AudioEngine
     @EnvironmentObject var library: LibraryStore
+    @EnvironmentObject var party: PartyEngine
 
     @State private var selectedTab: VenomTab = .home
     @State private var showNowPlaying = false
     @State private var showSettings = false
+    @State private var showParty = false
+    @State private var showReplay = false
     @State private var selectedCollection: VenomTrack?
 
     var body: some View {
@@ -18,7 +21,9 @@ struct VenomRootView: View {
                 case .home:
                     HomeTabView(
                         onOpenCollection: { selectedCollection = $0 },
-                        onOpenSettings: { showSettings = true }
+                        onOpenSettings: { showSettings = true },
+                        onOpenParty: { showParty = true },
+                        onOpenReplay: { showReplay = true }
                     )
                 case .explore:
                     ExploreTabView(onOpenCollection: { selectedCollection = $0 })
@@ -52,8 +57,20 @@ struct VenomRootView: View {
         .sheet(isPresented: $showSettings) {
             SettingsSheet()
                 .environmentObject(library)
+                .environmentObject(audio)
+                .environmentObject(party)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showParty) {
+            ListenTogetherSheet()
+                .environmentObject(party)
+                .environmentObject(library)
+        }
+        .sheet(isPresented: $showReplay) {
+            ReplaySheet()
+                .environmentObject(library)
+                .environmentObject(audio)
         }
         .sheet(item: $selectedCollection) { col in
             CollectionDetailSheet(collection: col)
@@ -138,6 +155,8 @@ struct HomeTabView: View {
     @EnvironmentObject var library: LibraryStore
     let onOpenCollection: (VenomTrack) -> Void
     let onOpenSettings: () -> Void
+    let onOpenParty: () -> Void
+    let onOpenReplay: () -> Void
 
     @State private var sections: [HomeSection] = []
     @State private var loading = true
@@ -147,6 +166,41 @@ struct HomeTabView: View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 24) {
                 ScreenHeader(title: "Home", onSettings: onOpenSettings)
+
+                HStack(spacing: 10) {
+                    Button(action: onOpenParty) {
+                        HStack(spacing: 10) {
+                            Image(systemName: "person.2.wave.2.fill")
+                                .font(.system(size: 16, weight: .bold))
+                                .foregroundColor(library.theme.color)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("Listen Together").font(.system(size: 13.5, weight: .bold)).foregroundColor(.white)
+                                Text("Live sync room").font(.system(size: 11)).foregroundColor(VenomPalette.onSurfaceVariant)
+                            }
+                            Spacer()
+                        }
+                        .padding(12)
+                        .background(VenomPalette.surfaceVariant)
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+
+                    Button(action: onOpenReplay) {
+                        HStack(spacing: 10) {
+                            Image(systemName: "chart.bar.fill")
+                                .font(.system(size: 16, weight: .bold))
+                                .foregroundColor(library.theme.color)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("Venom Replay").font(.system(size: 13.5, weight: .bold)).foregroundColor(.white)
+                                Text("\(library.totalMinutesListened) min played").font(.system(size: 11)).foregroundColor(VenomPalette.onSurfaceVariant)
+                            }
+                            Spacer()
+                        }
+                        .padding(12)
+                        .background(VenomPalette.surfaceVariant)
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                }
+                .padding(.horizontal, 18)
 
                 if !library.history.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
@@ -408,72 +462,143 @@ struct LibraryTabView: View {
     @EnvironmentObject var library: LibraryStore
     let onOpenSettings: () -> Void
     @State private var segment = 0
+    @State private var showPicker = false
+    @State private var showNewPlaylist = false
+    @State private var newPlaylistName = ""
+
+    private let segTitles = ["Favorites", "Downloads", "Local", "Playlists", "History"]
 
     var body: some View {
         VStack(spacing: 14) {
             ScreenHeader(title: "Library", onSettings: onOpenSettings)
 
-            HStack(spacing: 8) {
-                Button { segment = 0 } label: {
-                    Text("Favorites (\(library.liked.count))")
-                        .font(.system(size: 13.5, weight: .semibold))
-                        .foregroundColor(segment == 0 ? .white : .white.opacity(0.7))
-                        .padding(.horizontal, 15)
-                        .padding(.vertical, 8)
-                        .background(segment == 0 ? library.theme.color : VenomPalette.surfaceVariant)
-                        .clipShape(Capsule())
-                }
-                Button { segment = 1 } label: {
-                    Text("History (\(library.history.count))")
-                        .font(.system(size: 13.5, weight: .semibold))
-                        .foregroundColor(segment == 1 ? .white : .white.opacity(0.7))
-                        .padding(.horizontal, 15)
-                        .padding(.vertical, 8)
-                        .background(segment == 1 ? library.theme.color : VenomPalette.surfaceVariant)
-                        .clipShape(Capsule())
-                }
-                Spacer()
-                let list = segment == 0 ? library.liked : library.history
-                if let first = list.first {
-                    Button { audio.play(track: first, inQueue: list) } label: {
-                        Image(systemName: "play.fill")
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundColor(.white)
-                            .frame(width: 34, height: 34)
-                            .background(library.theme.color)
-                            .clipShape(Circle())
-                    }
-                }
-            }
-            .padding(.horizontal, 18)
-
-            let items = segment == 0 ? library.liked : library.history
-            if items.isEmpty {
-                Spacer()
-                VStack(spacing: 10) {
-                    Image(systemName: segment == 0 ? "star" : "clock")
-                        .font(.system(size: 34))
-                        .foregroundColor(VenomPalette.onSurfaceVariant.opacity(0.5))
-                    Text(segment == 0 ? "No favorite tracks yet" : "No listening history yet")
-                        .font(.system(size: 14.5))
-                        .foregroundColor(VenomPalette.onSurfaceVariant)
-                }
-                Spacer()
-            } else {
-                ScrollView(showsIndicators: false) {
-                    LazyVStack(spacing: 6) {
-                        ForEach(items) { item in
-                            TrackRow(item: item, accent: library.theme.color, isLiked: library.isLiked(item)) {
-                                audio.play(track: item, inQueue: items)
-                            } onLike: {
-                                library.toggleLike(item)
-                            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(Array(segTitles.enumerated()), id: \.offset) { idx, title in
+                        Button { segment = idx } label: {
+                            Text(title)
+                                .font(.system(size: 13.5, weight: .semibold))
+                                .foregroundColor(segment == idx ? .white : .white.opacity(0.7))
+                                .padding(.horizontal, 15)
+                                .padding(.vertical, 8)
+                                .background(segment == idx ? library.theme.color : VenomPalette.surfaceVariant)
+                                .clipShape(Capsule())
                         }
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.bottom, audio.currentTrack == nil ? 96 : 168)
+                }
+                .padding(.horizontal, 18)
+            }
+
+            if segment == 2 {
+                Button { showPicker = true } label: {
+                    Label("Import Audio from Files (.mp3, .m4a, .wav)", systemImage: "folder.badge.plus")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 11)
+                        .background(library.theme.color)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .padding(.horizontal, 18)
+            }
+
+            if segment == 3 {
+                Button { showNewPlaylist = true } label: {
+                    Label("New Playlist", systemImage: "plus.circle.fill")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 11)
+                        .background(library.theme.color)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .padding(.horizontal, 18)
+
+                if library.playlists.isEmpty {
+                    Spacer()
+                    Text("No playlists yet").font(.system(size: 14.5)).foregroundColor(VenomPalette.onSurfaceVariant)
+                    Spacer()
+                } else {
+                    ScrollView(showsIndicators: false) {
+                        LazyVStack(spacing: 8) {
+                            ForEach(library.playlists) { pl in
+                                HStack(spacing: 12) {
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .fill(library.theme.color.opacity(0.22))
+                                        .frame(width: 48, height: 48)
+                                        .overlay(Image(systemName: "music.note.list").foregroundColor(library.theme.color))
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(pl.name).font(.system(size: 15, weight: .semibold)).foregroundColor(.white)
+                                        Text("\(pl.tracks.count) tracks").font(.system(size: 12.5)).foregroundColor(VenomPalette.onSurfaceVariant)
+                                    }
+                                    Spacer()
+                                    if let first = pl.tracks.first {
+                                        Button { audio.play(track: first, inQueue: pl.tracks) } label: {
+                                            Image(systemName: "play.fill").foregroundColor(library.theme.color)
+                                        }
+                                    }
+                                    Button { library.deletePlaylist(id: pl.id) } label: {
+                                        Image(systemName: "trash").foregroundColor(VenomPalette.onSurfaceVariant)
+                                    }
+                                }
+                                .padding(12)
+                                .background(VenomPalette.surface)
+                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            }
+                        }
+                        .padding(.horizontal, 18)
+                        .padding(.bottom, audio.currentTrack == nil ? 96 : 168)
+                    }
+                }
+            } else {
+                let items: [VenomTrack] = {
+                    switch segment {
+                    case 0: return library.liked
+                    case 1: return library.downloads
+                    case 2: return library.localTracks
+                    default: return library.history
+                    }
+                }()
+                if items.isEmpty {
+                    Spacer()
+                    VStack(spacing: 10) {
+                        Image(systemName: segment == 1 ? "arrow.down.circle" : (segment == 2 ? "folder" : (segment == 0 ? "star" : "clock")))
+                            .font(.system(size: 34))
+                            .foregroundColor(VenomPalette.onSurfaceVariant.opacity(0.5))
+                        Text(segment == 1 ? "No offline downloads yet" : (segment == 2 ? "No local audio files imported" : (segment == 0 ? "No favorite tracks yet" : "No listening history yet")))
+                            .font(.system(size: 14.5))
+                            .foregroundColor(VenomPalette.onSurfaceVariant)
+                    }
+                    Spacer()
+                } else {
+                    ScrollView(showsIndicators: false) {
+                        LazyVStack(spacing: 6) {
+                            ForEach(items) { item in
+                                TrackRow(item: item, accent: library.theme.color, isLiked: library.isLiked(item)) {
+                                    audio.play(track: item, inQueue: items)
+                                } onLike: {
+                                    library.toggleLike(item)
+                                }
+                            }
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.bottom, audio.currentTrack == nil ? 96 : 168)
+                    }
                 }
             }
+        }
+        .sheet(isPresented: $showPicker) {
+            LocalAudioPicker { urls in
+                library.importLocalAudio(urls: urls)
+            }
+        }
+        .alert("New Playlist", isPresented: $showNewPlaylist) {
+            TextField("Playlist name", text: $newPlaylistName)
+            Button("Create") {
+                library.createPlaylist(name: newPlaylistName)
+                newPlaylistName = ""
+            }
+            Button("Cancel", role: .cancel) { newPlaylistName = "" }
         }
     }
 }
