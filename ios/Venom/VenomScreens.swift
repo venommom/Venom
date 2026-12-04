@@ -784,6 +784,7 @@ struct RadioTabView: View {
     let onOpenSettings: () -> Void
     let onOpenReplay: () -> Void
     @State private var loadingId: String?
+    @State private var mixSections: [MixSection] = []
 
     private let stations: [RadioStation] = [
         RadioStation(id: "hits", title: "Venom Hits", subtitle: "Non-stop chart toppers", query: "global top hits", icon: "flame.fill", colors: [Color(red: 0.98, green: 0.18, blue: 0.28), Color(red: 0.55, green: 0.08, blue: 0.22)]),
@@ -822,6 +823,37 @@ struct RadioTabView: View {
                 if library.session == nil {
                     radioSignIn
                 } else {
+                ForEach(mixSections) { sec in
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(sec.title)
+                            .font(.system(size: 19, weight: .bold))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 18)
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                            ForEach(sec.items.prefix(8)) { item in
+                                Button {
+                                    audio.play(track: item, inQueue: sec.items)
+                                } label: {
+                                    ZStack(alignment: .bottomLeading) {
+                                        ArtworkImage(url: item.coverURL, cornerRadius: 22)
+                                            .aspectRatio(1, contentMode: .fill)
+                                        LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
+                                        Text(item.title)
+                                            .font(.system(size: 13.5, weight: .bold))
+                                            .foregroundColor(.white)
+                                            .lineLimit(2)
+                                            .multilineTextAlignment(.leading)
+                                            .padding(10)
+                                    }
+                                    .aspectRatio(1, contentMode: .fit)
+                                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                                }
+                                .buttonStyle(PressScaleButtonStyle())
+                            }
+                        }
+                        .padding(.horizontal, 18)
+                    }
+                }
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                     ForEach(stations) { st in
                         Button {
@@ -865,6 +897,7 @@ struct RadioTabView: View {
             }
             .padding(.bottom, audio.currentTrack == nil ? 96 : 168)
         }
+        .task { await loadMixes() }
     }
 
     private var radioSignIn: some View {
@@ -917,6 +950,11 @@ struct RadioTabView: View {
             .padding(.horizontal, 18)
         }
         .buttonStyle(PressScaleButtonStyle())
+    }
+
+    private func loadMixes() async {
+        guard library.session != nil, mixSections.isEmpty else { return }
+        mixSections = (try? await VenomAPI.shared.fetchMixes()) ?? []
     }
 
     private func startStation(_ st: RadioStation) async {

@@ -234,6 +234,14 @@ struct HomeSection: Identifiable, Codable {
 }
 
 struct HomeResponse: Codable { let sections: [HomeSection] }
+
+struct MixSection: Identifiable, Codable {
+    var id: String { title }
+    let title: String
+    let items: [VenomTrack]
+}
+
+struct MixResponse: Codable { let sections: [MixSection] }
 struct SearchResponse: Codable { let items: [VenomTrack] }
 
 struct CollectionResponse: Codable {
@@ -688,6 +696,12 @@ final class VenomAPI {
             req.httpBody = try? JSONSerialization.data(withJSONObject: body)
         }
         return req
+    }
+
+    func fetchMixes() async throws -> [MixSection] {
+        guard let req = signedRequest(method: "GET", pathWithQuery: "/api/music/mixes") else { return [] }
+        let (data, _) = try await session.data(for: req)
+        return try JSONDecoder().decode(MixResponse.self, from: data).sections
     }
 
     func fetchHome() async throws -> [HomeSection] {
