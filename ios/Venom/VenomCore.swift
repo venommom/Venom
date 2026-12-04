@@ -229,6 +229,7 @@ struct VenomSession: Codable {
 struct HomeSection: Identifiable, Codable {
     var id: String { title }
     let title: String
+    let subtitle: String?
     let items: [VenomTrack]
 }
 
@@ -700,6 +701,22 @@ final class VenomAPI {
         guard let req = signedRequest(method: "GET", pathWithQuery: "/api/music/search?q=\(q)&type=\(type)&limit=\(limit)") else { return [] }
         let (data, _) = try await session.data(for: req)
         return try JSONDecoder().decode(SearchResponse.self, from: data).items
+    }
+
+    func fetchSuggestions(query: String) async -> [String] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count >= 2,
+              let q = trimmed.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
+              let url = URL(string: "https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&q=\(q)") else { return [] }
+        do {
+            let (data, _) = try await session.data(from: url)
+            if let arr = try JSONSerialization.jsonObject(with: data) as? [Any],
+               arr.count >= 2,
+               let list = arr[1] as? [String] {
+                return Array(list.prefix(4))
+            }
+        } catch {}
+        return []
     }
 
     func fetchRelated(videoId: String) async throws -> [VenomTrack] {
