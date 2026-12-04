@@ -1,0 +1,737 @@
+import SwiftUI
+
+struct VenomRootView: View {
+    @EnvironmentObject var audio: AudioEngine
+    @EnvironmentObject var library: LibraryStore
+
+    @State private var selectedTab: VenomTab = .home
+    @State private var showNowPlaying = false
+    @State private var showSettings = false
+    @State private var selectedCollection: VenomTrack?
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            VenomPalette.background.ignoresSafeArea()
+
+            Group {
+                switch selectedTab {
+                case .home:
+                    HomeTabView(
+                        onOpenCollection: { selectedCollection = $0 },
+                        onOpenSettings: { showSettings = true }
+                    )
+                case .explore:
+                    ExploreTabView(onOpenCollection: { selectedCollection = $0 })
+                case .radio:
+                    RadioTabView()
+                case .library:
+                    LibraryTabView(onOpenSettings: { showSettings = true })
+                case .search:
+                    SearchTabView(onOpenCollection: { selectedCollection = $0 })
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            VStack(spacing: 8) {
+                if audio.currentTrack != nil {
+                    MiniPlayerBar { showNowPlaying = true }
+                        .padding(.horizontal, 19)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+
+                FloatingBottomBar(selected: $selectedTab, accent: library.theme.color)
+                    .padding(.horizontal, 19)
+                    .padding(.bottom, 6)
+            }
+        }
+        .fullScreenCover(isPresented: $showNowPlaying) {
+            NowPlayingView()
+                .environmentObject(audio)
+                .environmentObject(library)
+        }
+        .sheet(isPresented: $showSettings) {
+            SettingsSheet()
+                .environmentObject(library)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
+        .sheet(item: $selectedCollection) { col in
+            CollectionDetailSheet(collection: col)
+                .environmentObject(audio)
+                .environmentObject(library)
+        }
+    }
+}
+
+struct FloatingBottomBar: View {
+    @Binding var selected: VenomTab
+    let accent: Color
+    @Namespace private var pillNS
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(VenomTab.allCases, id: \.rawValue) { tab in
+                let isSelected = selected == tab
+                Button {
+                    withAnimation(.spring(response: 0.34, dampingFraction: 0.76)) {
+                        selected = tab
+                    }
+                } label: {
+                    VStack(spacing: 2) {
+                        Image(systemName: tab.icon)
+                            .font(.system(size: 19, weight: .semibold))
+                        Text(tab.title)
+                            .font(.system(size: 10, weight: isSelected ? .semibold : .medium))
+                            .lineLimit(1)
+                    }
+                    .foregroundColor(isSelected ? accent : .white.opacity(0.62))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 7)
+                    .background {
+                        if isSelected {
+                            Capsule()
+                                .fill(Color.white.opacity(0.11))
+                                .matchedGeometryEffect(id: "venomTabPill", in: pillNS)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(4)
+        .background(.ultraThinMaterial)
+        .background(VenomPalette.surface.opacity(0.75))
+        .clipShape(Capsule())
+        .overlay(Capsule().stroke(Color.white.opacity(0.11), lineWidth: 0.8))
+        .shadow(color: .black.opacity(0.6), radius: 22, y: 8)
+    }
+}
+
+struct ScreenHeader: View {
+    let title: String
+    var onSettings: (() -> Void)? = nil
+
+    var body: some View {
+        HStack(alignment: .center) {
+            Text(title)
+                .font(.system(size: 32, weight: .bold))
+                .tracking(-0.4)
+                .foregroundColor(.white)
+            Spacer()
+            if let onSettings {
+                Button(action: onSettings) {
+                    Image(systemName: "gearshape.fill")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundColor(.white.opacity(0.85))
+                        .frame(width: 36, height: 36)
+                        .background(VenomPalette.surfaceVariant)
+                        .clipShape(Circle())
+                }
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 8)
+    }
+}
+
+struct HomeTabView: View {
+    @EnvironmentObject var audio: AudioEngine
+    @EnvironmentObject var library: LibraryStore
+    let onOpenCollection: (VenomTrack) -> Void
+    let onOpenSettings: () -> Void
+
+    @State private var sections: [HomeSection] = []
+    @State private var loading = true
+    @State private var errorMsg: String?
+
+    var body: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 24) {
+                ScreenHeader(title: "Home", onSettings: onOpenSettings)
+
+                if !library.history.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Recently Played")
+                            .font(.system(size: 20, weight: .bold))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 18)
+
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                            ForEach(Array(library.history.prefix(6))) { item in
+                                Button {
+                                    audio.play(track: item, inQueue: library.history)
+                                } label: {
+                                    HStack(spacing: 10) {
+                                        ArtworkImage(url: item.coverURL, cornerRadius: 8)
+                                            .frame(width: 48, height: 48)
+                                        Text(item.title)
+                                            .font(.system(size: 13, weight: .semibold))
+                                            .foregroundColor(.white)
+                                            .lineLimit(2)
+                                            .multilineTextAlignment(.leading)
+                                        Spacer(minLength: 4)
+                                    }
+                                    .padding(6)
+                                    .background(VenomPalette.surfaceVariant)
+                                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                }
+                            }
+                        }
+                        .padding(.horizontal, 18)
+                    }
+                }
+
+                if loading && sections.isEmpty {
+                    VStack(spacing: 12) {
+                        ProgressView().tint(library.theme.color).scaleEffect(1.1)
+                        Text("Loading Venom...")
+                            .font(.system(size: 13))
+                            .foregroundColor(VenomPalette.onSurfaceVariant)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 64)
+                } else if let err = errorMsg, sections.isEmpty {
+                    VStack(spacing: 12) {
+                        Text(err).font(.system(size: 14)).foregroundColor(VenomPalette.onSurfaceVariant)
+                        Button("Retry") { Task { await loadHome() } }
+                            .padding(.horizontal, 22)
+                            .padding(.vertical, 9)
+                            .background(library.theme.color)
+                            .foregroundColor(.white)
+                            .clipShape(Capsule())
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 60)
+                } else {
+                    ForEach(sections) { section in
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text(section.title)
+                                .font(.system(size: 20, weight: .bold))
+                                .tracking(-0.2)
+                                .foregroundColor(.white)
+                                .padding(.horizontal, 18)
+
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                LazyHStack(spacing: 14) {
+                                    ForEach(section.items) { item in
+                                        Button {
+                                            if item.isSong {
+                                                audio.play(track: item, inQueue: section.items.filter { $0.isSong })
+                                            } else {
+                                                onOpenCollection(item)
+                                            }
+                                        } label: {
+                                            VStack(alignment: .leading, spacing: 6) {
+                                                ArtworkImage(url: item.coverURL, cornerRadius: 12)
+                                                    .frame(width: 152, height: 152)
+                                                Text(item.title)
+                                                    .font(.system(size: 14, weight: .semibold))
+                                                    .foregroundColor(.white)
+                                                    .lineLimit(1)
+                                                Text(item.displayArtist)
+                                                    .font(.system(size: 12.5))
+                                                    .foregroundColor(VenomPalette.onSurfaceVariant)
+                                                    .lineLimit(1)
+                                            }
+                                            .frame(width: 152)
+                                        }
+                                    }
+                                }
+                                .padding(.horizontal, 18)
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(.bottom, audio.currentTrack == nil ? 96 : 168)
+        }
+        .refreshable { await loadHome() }
+        .task { if sections.isEmpty { await loadHome() } }
+    }
+
+    private func loadHome() async {
+        loading = true
+        errorMsg = nil
+        do {
+            sections = try await VenomAPI.shared.fetchHome()
+        } catch {
+            errorMsg = "Could not load catalog."
+        }
+        loading = false
+    }
+}
+
+struct ExploreTabView: View {
+    @EnvironmentObject var audio: AudioEngine
+    @EnvironmentObject var library: LibraryStore
+    let onOpenCollection: (VenomTrack) -> Void
+
+    private let moods = ["Trending", "Hip-Hop", "Pop", "Chill", "Electronic", "Workout", "Rock", "Focus"]
+    @State private var selectedMood = "Trending"
+    @State private var tracks: [VenomTrack] = []
+    @State private var loading = false
+
+    var body: some View {
+        VStack(spacing: 14) {
+            ScreenHeader(title: "Explore")
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(moods, id: \.self) { mood in
+                        let active = selectedMood == mood
+                        Button {
+                            selectedMood = mood
+                            Task { await loadMood(mood) }
+                        } label: {
+                            Text(mood)
+                                .font(.system(size: 13.5, weight: .semibold))
+                                .foregroundColor(active ? .white : .white.opacity(0.75))
+                                .padding(.horizontal, 15)
+                                .padding(.vertical, 8)
+                                .background(active ? library.theme.color : VenomPalette.surfaceVariant)
+                                .clipShape(Capsule())
+                        }
+                    }
+                }
+                .padding(.horizontal, 18)
+            }
+
+            if loading {
+                Spacer()
+                ProgressView().tint(library.theme.color)
+                Spacer()
+            } else {
+                ScrollView(showsIndicators: false) {
+                    LazyVStack(spacing: 6) {
+                        ForEach(tracks) { item in
+                            TrackRow(item: item, accent: library.theme.color, isLiked: library.isLiked(item)) {
+                                if item.isSong {
+                                    audio.play(track: item, inQueue: tracks.filter { $0.isSong })
+                                } else {
+                                    onOpenCollection(item)
+                                }
+                            } onLike: {
+                                library.toggleLike(item)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, audio.currentTrack == nil ? 96 : 168)
+                }
+            }
+        }
+        .task { if tracks.isEmpty { await loadMood(selectedMood) } }
+    }
+
+    private func loadMood(_ mood: String) async {
+        loading = true
+        let q = mood == "Trending" ? "top hits 2026" : "\(mood) hits"
+        tracks = (try? await VenomAPI.shared.search(query: q, type: "songs", limit: 25)) ?? []
+        loading = false
+    }
+}
+
+struct RadioTabView: View {
+    @EnvironmentObject var audio: AudioEngine
+    @EnvironmentObject var library: LibraryStore
+    @State private var loadingId: String?
+
+    private let stations: [RadioStation] = [
+        RadioStation(id: "hits", title: "Venom Hits", subtitle: "Non-stop chart toppers", query: "global top hits", icon: "flame.fill", colors: [Color(red: 0.98, green: 0.18, blue: 0.28), Color(red: 0.55, green: 0.08, blue: 0.22)]),
+        RadioStation(id: "chill", title: "Late Night Chill", subtitle: "Ambient & R&B vibes", query: "late night chill r&b", icon: "moon.stars.fill", colors: [Color(red: 0.42, green: 0.20, blue: 0.85), Color(red: 0.14, green: 0.08, blue: 0.32)]),
+        RadioStation(id: "rap", title: "Rap & Trap", subtitle: "Heavy 808s and bars", query: "rap trap hits", icon: "bolt.fill", colors: [Color(red: 0.90, green: 0.35, blue: 0.12), Color(red: 0.38, green: 0.12, blue: 0.06)]),
+        RadioStation(id: "lofi", title: "Lo-Fi Focus", subtitle: "Study & coding beats", query: "lofi chill beats", icon: "headphones", colors: [Color(red: 0.12, green: 0.62, blue: 0.52), Color(red: 0.05, green: 0.24, blue: 0.26)]),
+        RadioStation(id: "club", title: "Electronic Club", subtitle: "House, techno & dance", query: "electronic house dance", icon: "waveform.path.ecg", colors: [Color(red: 0.18, green: 0.45, blue: 0.96), Color(red: 0.08, green: 0.16, blue: 0.44)]),
+        RadioStation(id: "classics", title: "Throwback Radio", subtitle: "Timeless anthems", query: "2000s 2010s throwback hits", icon: "sparkles", colors: [Color(red: 0.72, green: 0.24, blue: 0.62), Color(red: 0.28, green: 0.08, blue: 0.28)]),
+    ]
+
+    var body: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 16) {
+                ScreenHeader(title: "Radio")
+
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                    ForEach(stations) { st in
+                        Button {
+                            Task { await startStation(st) }
+                        } label: {
+                            ZStack(alignment: .bottomLeading) {
+                                LinearGradient(colors: st.colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+                                VStack(alignment: .leading, spacing: 6) {
+                                    HStack {
+                                        Image(systemName: st.icon)
+                                            .font(.system(size: 20, weight: .bold))
+                                            .foregroundColor(.white)
+                                        Spacer()
+                                        if loadingId == st.id {
+                                            ProgressView().tint(.white)
+                                        } else {
+                                            Image(systemName: "play.circle.fill")
+                                                .font(.system(size: 24))
+                                                .foregroundColor(.white.opacity(0.9))
+                                        }
+                                    }
+                                    Spacer()
+                                    Text(st.title)
+                                        .font(.system(size: 16, weight: .bold))
+                                        .foregroundColor(.white)
+                                        .lineLimit(1)
+                                    Text(st.subtitle)
+                                        .font(.system(size: 12))
+                                        .foregroundColor(.white.opacity(0.8))
+                                        .lineLimit(1)
+                                }
+                                .padding(14)
+                            }
+                            .frame(height: 132)
+                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        }
+                    }
+                }
+                .padding(.horizontal, 18)
+            }
+            .padding(.bottom, audio.currentTrack == nil ? 96 : 168)
+        }
+    }
+
+    private func startStation(_ st: RadioStation) async {
+        loadingId = st.id
+        let items = (try? await VenomAPI.shared.search(query: st.query, type: "songs", limit: 25)) ?? []
+        if let first = items.first {
+            audio.play(track: first, inQueue: items)
+        }
+        loadingId = nil
+    }
+}
+
+struct LibraryTabView: View {
+    @EnvironmentObject var audio: AudioEngine
+    @EnvironmentObject var library: LibraryStore
+    let onOpenSettings: () -> Void
+    @State private var segment = 0
+
+    var body: some View {
+        VStack(spacing: 14) {
+            ScreenHeader(title: "Library", onSettings: onOpenSettings)
+
+            HStack(spacing: 8) {
+                Button { segment = 0 } label: {
+                    Text("Favorites (\(library.liked.count))")
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundColor(segment == 0 ? .white : .white.opacity(0.7))
+                        .padding(.horizontal, 15)
+                        .padding(.vertical, 8)
+                        .background(segment == 0 ? library.theme.color : VenomPalette.surfaceVariant)
+                        .clipShape(Capsule())
+                }
+                Button { segment = 1 } label: {
+                    Text("History (\(library.history.count))")
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundColor(segment == 1 ? .white : .white.opacity(0.7))
+                        .padding(.horizontal, 15)
+                        .padding(.vertical, 8)
+                        .background(segment == 1 ? library.theme.color : VenomPalette.surfaceVariant)
+                        .clipShape(Capsule())
+                }
+                Spacer()
+                let list = segment == 0 ? library.liked : library.history
+                if let first = list.first {
+                    Button { audio.play(track: first, inQueue: list) } label: {
+                        Image(systemName: "play.fill")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundColor(.white)
+                            .frame(width: 34, height: 34)
+                            .background(library.theme.color)
+                            .clipShape(Circle())
+                    }
+                }
+            }
+            .padding(.horizontal, 18)
+
+            let items = segment == 0 ? library.liked : library.history
+            if items.isEmpty {
+                Spacer()
+                VStack(spacing: 10) {
+                    Image(systemName: segment == 0 ? "star" : "clock")
+                        .font(.system(size: 34))
+                        .foregroundColor(VenomPalette.onSurfaceVariant.opacity(0.5))
+                    Text(segment == 0 ? "No favorite tracks yet" : "No listening history yet")
+                        .font(.system(size: 14.5))
+                        .foregroundColor(VenomPalette.onSurfaceVariant)
+                }
+                Spacer()
+            } else {
+                ScrollView(showsIndicators: false) {
+                    LazyVStack(spacing: 6) {
+                        ForEach(items) { item in
+                            TrackRow(item: item, accent: library.theme.color, isLiked: library.isLiked(item)) {
+                                audio.play(track: item, inQueue: items)
+                            } onLike: {
+                                library.toggleLike(item)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, audio.currentTrack == nil ? 96 : 168)
+                }
+            }
+        }
+    }
+}
+
+struct SearchTabView: View {
+    @EnvironmentObject var audio: AudioEngine
+    @EnvironmentObject var library: LibraryStore
+    let onOpenCollection: (VenomTrack) -> Void
+
+    @State private var query = ""
+    @State private var filter = "songs"
+    @State private var results: [VenomTrack] = []
+    @State private var searching = false
+    @State private var searchTask: Task<Void, Never>?
+
+    private let filters = [("songs", "Songs"), ("albums", "Albums"), ("playlists", "Playlists")]
+
+    var body: some View {
+        VStack(spacing: 12) {
+            ScreenHeader(title: "Search")
+
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundColor(VenomPalette.onSurfaceVariant)
+                TextField("Artists, songs, lyrics, and more", text: $query)
+                    .foregroundColor(.white)
+                    .submitLabel(.search)
+                    .onSubmit {
+                        library.recordSearch(query)
+                        runSearch(immediate: true)
+                    }
+                if !query.isEmpty {
+                    Button { query = ""; results = [] } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundColor(VenomPalette.onSurfaceVariant)
+                    }
+                }
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 44)
+            .background(VenomPalette.surfaceVariant)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .padding(.horizontal, 18)
+            .onChange(of: query) { _ in runSearch(immediate: false) }
+
+            HStack(spacing: 8) {
+                ForEach(filters, id: \.0) { key, label in
+                    let active = filter == key
+                    Button {
+                        filter = key
+                        runSearch(immediate: true)
+                    } label: {
+                        Text(label)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundColor(active ? .white : .white.opacity(0.7))
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 7)
+                            .background(active ? library.theme.color : VenomPalette.surfaceVariant)
+                            .clipShape(Capsule())
+                    }
+                }
+                Spacer()
+            }
+            .padding(.horizontal, 18)
+
+            if searching {
+                Spacer()
+                ProgressView().tint(library.theme.color)
+                Spacer()
+            } else if query.trimmingCharacters(in: .whitespaces).isEmpty {
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        if !library.searchHistory.isEmpty {
+                            Text("Recently Searched")
+                                .font(.system(size: 15, weight: .bold))
+                                .foregroundColor(.white)
+                                .padding(.horizontal, 18)
+                                .padding(.top, 4)
+                            ForEach(library.searchHistory, id: \.self) { term in
+                                Button {
+                                    query = term
+                                    runSearch(immediate: true)
+                                } label: {
+                                    HStack(spacing: 12) {
+                                        Image(systemName: "clock")
+                                            .foregroundColor(VenomPalette.onSurfaceVariant)
+                                        Text(term)
+                                            .font(.system(size: 15))
+                                            .foregroundColor(.white)
+                                        Spacer()
+                                    }
+                                    .padding(.horizontal, 18)
+                                    .padding(.vertical, 8)
+                                }
+                            }
+                        }
+                    }
+                    .padding(.bottom, audio.currentTrack == nil ? 96 : 168)
+                }
+            } else {
+                ScrollView(showsIndicators: false) {
+                    LazyVStack(spacing: 6) {
+                        ForEach(results) { item in
+                            TrackRow(item: item, accent: library.theme.color, isLiked: library.isLiked(item)) {
+                                library.recordSearch(query)
+                                if item.isSong {
+                                    audio.play(track: item, inQueue: results.filter { $0.isSong })
+                                } else {
+                                    onOpenCollection(item)
+                                }
+                            } onLike: {
+                                library.toggleLike(item)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, audio.currentTrack == nil ? 96 : 168)
+                }
+            }
+        }
+    }
+
+    private func runSearch(immediate: Bool) {
+        searchTask?.cancel()
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard term.count >= 2 else { results = []; searching = false; return }
+        searchTask = Task {
+            if !immediate { try? await Task.sleep(nanoseconds: 320_000_000) }
+            if Task.isCancelled { return }
+            searching = true
+            let items = (try? await VenomAPI.shared.search(query: term, type: filter)) ?? []
+            if Task.isCancelled { return }
+            results = items
+            searching = false
+        }
+    }
+}
+
+struct TrackRow: View {
+    let item: VenomTrack
+    let accent: Color
+    let isLiked: Bool
+    let onTap: () -> Void
+    let onLike: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ArtworkImage(url: item.coverURL, cornerRadius: 8)
+                .frame(width: 50, height: 50)
+
+            VStack(alignment: .leading, spacing: 2.5) {
+                Text(item.title)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+                HStack(spacing: 5) {
+                    Text(item.displayArtist).lineLimit(1)
+                    if let d = item.duration, !d.isEmpty { Text("• \(d)") }
+                }
+                .font(.system(size: 13))
+                .foregroundColor(VenomPalette.onSurfaceVariant)
+            }
+
+            Spacer(minLength: 8)
+
+            if item.isSong {
+                Button(action: onLike) {
+                    Image(systemName: isLiked ? "star.fill" : "star")
+                        .font(.system(size: 16))
+                        .foregroundColor(isLiked ? accent : VenomPalette.onSurfaceVariant)
+                        .frame(width: 34, height: 34)
+                }
+            } else {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(VenomPalette.onSurfaceVariant)
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background(VenomPalette.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onTap)
+    }
+}
+
+struct CollectionDetailSheet: View {
+    @EnvironmentObject var audio: AudioEngine
+    @EnvironmentObject var library: LibraryStore
+    @Environment(\.dismiss) private var dismiss
+
+    let collection: VenomTrack
+    @State private var tracks: [VenomTrack] = []
+    @State private var loading = true
+
+    var body: some View {
+        NavigationStack {
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 16) {
+                    ArtworkImage(url: collection.coverURL, cornerRadius: 14)
+                        .frame(width: 196, height: 196)
+                        .shadow(color: .black.opacity(0.6), radius: 22, y: 10)
+                        .padding(.top, 12)
+
+                    VStack(spacing: 4) {
+                        Text(collection.title)
+                            .font(.system(size: 20, weight: .bold))
+                            .foregroundColor(.white)
+                            .multilineTextAlignment(.center)
+                        Text(collection.displayArtist)
+                            .font(.system(size: 14))
+                            .foregroundColor(VenomPalette.onSurfaceVariant)
+                    }
+                    .padding(.horizontal, 20)
+
+                    if let first = tracks.first {
+                        Button {
+                            audio.play(track: first, inQueue: tracks)
+                            dismiss()
+                        } label: {
+                            Label("Play", systemImage: "play.fill")
+                                .font(.system(size: 15, weight: .bold))
+                                .foregroundColor(.white)
+                                .padding(.horizontal, 36)
+                                .padding(.vertical, 12)
+                                .background(library.theme.color)
+                                .clipShape(Capsule())
+                        }
+                    }
+
+                    if loading {
+                        ProgressView().tint(library.theme.color).padding(.top, 24)
+                    } else {
+                        LazyVStack(spacing: 6) {
+                            ForEach(tracks) { item in
+                                TrackRow(item: item, accent: library.theme.color, isLiked: library.isLiked(item)) {
+                                    audio.play(track: item, inQueue: tracks)
+                                } onLike: {
+                                    library.toggleLike(item)
+                                }
+                            }
+                        }
+                        .padding(.horizontal, 14)
+                    }
+                }
+                .padding(.bottom, 32)
+            }
+            .background(Color.black.ignoresSafeArea())
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Close") { dismiss() }.foregroundColor(library.theme.color)
+                }
+            }
+        }
+        .task {
+            tracks = (try? await VenomAPI.shared.fetchCollection(track: collection)) ?? []
+            loading = false
+        }
+    }
+}
