@@ -466,6 +466,112 @@ struct SpotifyImportSheet: View {
     }
 }
 
+struct AppleMusicImportSheet: View {
+    @EnvironmentObject var library: LibraryStore
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var urlInput = ""
+    @State private var importing = false
+    @State private var status = ""
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Paste a public Apple Music playlist link to import its tracks directly into a Venom playlist.")
+                    .font(.system(size: 13.5))
+                    .foregroundColor(VenomPalette.onSurfaceVariant)
+
+                TextField("https://music.apple.com/.../playlist/...", text: $urlInput)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .keyboardType(.URL)
+                    .padding(13)
+                    .background(VenomPalette.surfaceVariant)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .foregroundColor(.white)
+
+                Button {
+                    Task { await runImport() }
+                } label: {
+                    HStack {
+                        if importing { ProgressView().tint(.white) }
+                        Text(importing ? "Importing..." : "Import Playlist")
+                            .font(.system(size: 15, weight: .bold))
+                    }
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 13)
+                    .background(library.theme.color)
+                    .clipShape(Capsule())
+                }
+                .disabled(importing || !urlInput.contains("music.apple.com"))
+
+                if !status.isEmpty {
+                    Text(status)
+                        .font(.system(size: 13.5, weight: .medium))
+                        .foregroundColor(library.theme.color)
+                }
+                Spacer()
+            }
+            .padding(20)
+            .background(Color.black.ignoresSafeArea())
+            .navigationTitle("Apple Music Import")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }.foregroundColor(library.theme.color)
+                }
+            }
+        }
+    }
+
+    private func runImport() async {
+        importing = true
+        status = "Fetching Apple Music playlist..."
+        defer { importing = false }
+        guard let url = URL(string: urlInput.trimmingCharacters(in: .whitespacesAndNewlines)),
+              urlInput.contains("music.apple.com") else {
+            status = "Invalid Apple Music link."
+            return
+        }
+        do {
+            var request = URLRequest(url: url)
+            request.setValue(
+                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",
+                forHTTPHeaderField: "User-Agent"
+            )
+            let (data, _) = try await URLSession.shared.data(for: request)
+            let html = String(data: data, encoding: .utf8) ?? ""
+            let pattern = #""name":"([^"]+)","byArtist":\{"name":"([^"]+)"#
+            guard let regex = try? NSRegularExpression(pattern: pattern) else { return }
+            let ns = html as NSString
+            let matches = regex.matches(in: html, range: NSRange(location: 0, length: ns.length))
+            if matches.isEmpty {
+                status = "No tracks found (ensure the playlist is public)."
+                return
+            }
+            library.createPlaylist(name: "Apple Music Import")
+            guard let playlistId = library.playlists.first?.id else { return }
+            var added = 0
+            var seen = Set<String>()
+            for match in matches.prefix(40) {
+                guard added < 25 else { break }
+                let title = ns.substring(with: match.range(at: 1))
+                let artist = ns.substring(with: match.range(at: 2))
+                let key = "\(title)|\(artist)"
+                if !seen.insert(key).inserted { continue }
+                status = "Matching \(added + 1)/\(min(matches.count, 25)): \(title)..."
+                if let found = try? await VenomAPI.shared.search(query: "\(title) \(artist)", type: "songs", limit: 1).first {
+                    library.addTrack(found, to: playlistId)
+                    added += 1
+                }
+            }
+            status = "Imported \(added) tracks into 'Apple Music Import'!"
+        } catch {
+            status = "Could not load Apple Music playlist."
+        }
+    }
+}
 struct BackupSheet: View {
     @EnvironmentObject var library: LibraryStore
     @Environment(\.dismiss) private var dismiss

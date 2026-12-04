@@ -680,8 +680,8 @@ struct ExploreTabView: View {
                             .tracking(1.6)
                             .foregroundColor(.white.opacity(0.55))
                         Text("Explore")
-                            .font(.system(size: 34, weight: .bold))
-                            .tracking(-0.5)
+                            .font(.system(size: 38, weight: .regular))
+                            .tracking(-0.6)
                             .foregroundColor(.white)
                     }
                     Spacer()
@@ -695,7 +695,9 @@ struct ExploreTabView: View {
                 .padding(.horizontal, 18)
                 .padding(.top, 10)
 
-                if let active = activeTitle {
+                if library.session == nil {
+                    exploreSignInGate
+                } else if let active = activeTitle {
                     VStack(alignment: .leading, spacing: 12) {
                         HStack {
                             Button { activeTitle = nil; tracks = [] } label: {
@@ -774,6 +776,58 @@ struct ExploreTabView: View {
         }
         .refreshable { await loadMoods() }
         .task { if apiSections.isEmpty { await loadMoods() } }
+    }
+
+    private var exploreSignInGate: some View {
+        Button(action: onOpenSettings) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("VENOM × YOUTUBE MUSIC")
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .tracking(1.4)
+                    .foregroundColor(.white.opacity(0.55))
+                Text("Sign in to browse moods & genres")
+                    .font(.system(size: 21, weight: .heavy))
+                    .foregroundColor(.white)
+                    .padding(.top, 6)
+                HStack(spacing: 8) {
+                    Image(systemName: "person.crop.circle.badge.checkmark")
+                        .font(.system(size: 17, weight: .semibold))
+                    Text("Sign in with Venom")
+                        .font(.system(size: 15, weight: .bold))
+                }
+                .foregroundColor(.black)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 10)
+                .background(Color.white)
+                .clipShape(Capsule())
+                .padding(.top, 16)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 18)
+            .background(
+                ZStack {
+                    LinearGradient(
+                        colors: [Color(red: 0.10, green: 0.09, blue: 0.11), Color(red: 0.05, green: 0.05, blue: 0.06)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                    RadialGradient(
+                        colors: [library.theme.color.opacity(0.55), library.theme.color.opacity(0.10), .clear],
+                        center: UnitPoint(x: 0.95, y: 0),
+                        startRadius: 10,
+                        endRadius: 320
+                    )
+                }
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .stroke(Color.white.opacity(0.10), lineWidth: 0.7)
+            )
+            .padding(.horizontal, 18)
+        }
+        .buttonStyle(PressScaleButtonStyle())
     }
 
     private func moodTile(_ card: ExploreCard, label: String?, titleSize: CGFloat) -> some View {
@@ -1131,7 +1185,8 @@ struct LibraryTabView: View {
                             .tracking(1.6)
                             .foregroundColor(.white.opacity(0.55))
                         Text(holderName)
-                            .font(.system(size: 32, weight: .regular))
+                            .font(.system(size: 38, weight: .regular))
+                            .tracking(-0.6)
                             .foregroundColor(.white)
                     }
                     Spacer()
@@ -1161,6 +1216,10 @@ struct LibraryTabView: View {
                         }
                     )
                     .padding(.horizontal, 18)
+
+                    if library.session == nil {
+                        librarySignInGate
+                    }
 
                     VStack(alignment: .leading, spacing: 14) {
                         HStack(alignment: .center) {
@@ -1262,7 +1321,7 @@ struct LibraryTabView: View {
                     importTile(
                         icon: "music.note.list",
                         title: "Import Apple Music",
-                        sub: "From a pasted track list",
+                        sub: "From a playlist link",
                         colors: [Color(red: 0.86, green: 0.24, blue: 0.34), Color(red: 0.32, green: 0.08, blue: 0.14)]
                     ) { showAppleImport = true }
 
@@ -1273,7 +1332,9 @@ struct LibraryTabView: View {
                         colors: [Color(red: 0.10, green: 0.44, blue: 0.86), Color(red: 0.04, green: 0.16, blue: 0.34)]
                     ) { showAmazonImport = true }
 
-                    collaborativeSection
+                    if library.session != nil {
+                        collaborativeSection
+                    }
                     playlistsSection
                 }
             }
@@ -1285,7 +1346,7 @@ struct LibraryTabView: View {
         .sheet(isPresented: $showReplay) { ReplaySheet().environmentObject(library).environmentObject(audio) }
         .sheet(isPresented: $showSpotify) { SpotifyImportSheet().environmentObject(library) }
         .sheet(isPresented: $showAppleImport) {
-            PasteImportSheet(title: "Import Apple Music", subtitle: "Paste one song per line: title and artist.")
+            AppleMusicImportSheet()
                 .environmentObject(library)
         }
         .sheet(isPresented: $showAmazonImport) {
@@ -1305,6 +1366,45 @@ struct LibraryTabView: View {
             }
             Button("Cancel", role: .cancel) {}
         }
+    }
+
+    private var librarySignInGate: some View {
+        Button { showAccount = true } label: {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("VENOM ACCOUNT")
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .tracking(1.4)
+                    .foregroundColor(.white.opacity(0.55))
+                Text("Sign in to sync your library")
+                    .font(.system(size: 19, weight: .heavy))
+                    .foregroundColor(.white)
+                Text("Playlists, likes and history stay on every device. Local files keep working offline.")
+                    .font(.system(size: 12.5))
+                    .foregroundColor(.white.opacity(0.7))
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 4) {
+                    Text("Sign in")
+                        .font(.system(size: 13.5, weight: .bold))
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .bold))
+                }
+                .foregroundColor(.white)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(library.theme.color)
+                .clipShape(Capsule())
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(18)
+            .background(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.95))
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .stroke(Color.white.opacity(0.07), lineWidth: 0.7)
+            )
+            .padding(.horizontal, 18)
+        }
+        .buttonStyle(PressScaleButtonStyle())
     }
 
     private var collaborativeSection: some View {
