@@ -557,121 +557,311 @@ struct SettingsSheet: View {
     @EnvironmentObject var party: PartyEngine
     @Environment(\.dismiss) private var dismiss
 
+    @State private var searchQuery = ""
+    @State private var directStream = true
     @State private var showAccount = false
     @State private var showParty = false
     @State private var showReplay = false
     @State private var showEQ = false
     @State private var showDownloads = false
+    @State private var showAppearance = false
     @State private var showDiscord = false
     @State private var showSpotify = false
     @State private var showBackup = false
+    @State private var showLocalPicker = false
+
+    private struct CategoryTile: Identifiable {
+        let id: String
+        let title: String
+        let icon: String
+        let color: Color
+    }
+
+    private let categories: [CategoryTile] = [
+        CategoryTile(id: "downloads", title: "Downloads", icon: "arrow.down.circle.fill", color: Color(red: 0.25, green: 0.52, blue: 0.96)),
+        CategoryTile(id: "playback", title: "Playback", icon: "play.circle.fill", color: Color(red: 0.92, green: 0.25, blue: 0.42)),
+        CategoryTile(id: "content", title: "Content Preferences", icon: "video.fill", color: Color(red: 0.95, green: 0.52, blue: 0.18)),
+        CategoryTile(id: "appearance", title: "Appearance", icon: "paintbrush.fill", color: Color(red: 0.52, green: 0.36, blue: 0.92)),
+        CategoryTile(id: "performance", title: "Performance", icon: "gauge.with.dots.needle.67percent", color: Color(red: 0.92, green: 0.72, blue: 0.18)),
+        CategoryTile(id: "local", title: "Local Music", icon: "music.note.house.fill", color: Color(red: 0.88, green: 0.24, blue: 0.55)),
+        CategoryTile(id: "storage", title: "Storage", icon: "internaldrive.fill", color: Color(red: 0.55, green: 0.58, blue: 0.64)),
+        CategoryTile(id: "backup", title: "Backup and Restore", icon: "archivebox.fill", color: Color(red: 0.14, green: 0.74, blue: 0.72)),
+        CategoryTile(id: "misc", title: "Miscellaneous", icon: "ellipsis.circle.fill", color: Color(red: 0.55, green: 0.58, blue: 0.64)),
+        CategoryTile(id: "language", title: "Language", icon: "globe", color: Color(red: 0.24, green: 0.54, blue: 0.96)),
+    ]
+
+    private var filteredCategories: [CategoryTile] {
+        let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if q.isEmpty { return categories }
+        return categories.filter { $0.title.lowercased().contains(q) }
+    }
+
+    var body: some View {
+        ZStack {
+            ThemeBackdropView(theme: library.theme)
+
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 18) {
+                    HStack {
+                        Button { dismiss() } label: {
+                            Image(systemName: "chevron.left")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundColor(.white)
+                                .frame(width: 38, height: 38)
+                                .liquidGlass(enabled: library.liquidGlass, cornerRadius: 19, tint: library.theme.color)
+                        }
+                        Spacer()
+                    }
+                    .padding(.top, 8)
+
+                    Text("Settings")
+                        .font(.system(size: 34, weight: .bold))
+                        .tracking(-0.5)
+                        .foregroundColor(.white)
+
+                    HStack(spacing: 10) {
+                        Image(systemName: "magnifyingglass")
+                            .foregroundColor(VenomPalette.onSurfaceVariant)
+                        TextField("Search settings", text: $searchQuery)
+                            .foregroundColor(.white)
+                    }
+                    .padding(.horizontal, 14)
+                    .frame(height: 44)
+                    .background(Color(red: 0.10, green: 0.11, blue: 0.14))
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.08), lineWidth: 0.7))
+
+                    VStack(spacing: 0) {
+                        Button { showAccount = true } label: {
+                            HStack(spacing: 14) {
+                                Circle()
+                                    .fill(Color.white.opacity(0.14))
+                                    .frame(width: 48, height: 48)
+                                    .overlay(Image(systemName: "person").font(.system(size: 20)).foregroundColor(.white.opacity(0.85)))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(library.session?.displayName ?? "Not signed in")
+                                        .font(.system(size: 16.5, weight: .bold))
+                                        .foregroundColor(.white)
+                                    Text(library.session != nil ? "@\(library.session!.username) • Synced" : "Tap to sign in to Venom")
+                                        .font(.system(size: 13))
+                                        .foregroundColor(VenomPalette.onSurfaceVariant)
+                                    Text("Account & integrations")
+                                        .font(.system(size: 11.5))
+                                        .foregroundColor(VenomPalette.onSurfaceVariant.opacity(0.75))
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundColor(VenomPalette.onSurfaceVariant)
+                            }
+                            .padding(14)
+                        }
+
+                        Divider().background(Color.white.opacity(0.08)).padding(.leading, 62)
+
+                        Button { showParty = true } label: {
+                            HStack(spacing: 14) {
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(Color(red: 0.16, green: 0.76, blue: 0.36))
+                                    .frame(width: 34, height: 34)
+                                    .overlay(Image(systemName: "person.2.fill").font(.system(size: 15)).foregroundColor(.white))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Listen together")
+                                        .font(.system(size: 15.5, weight: .semibold))
+                                        .foregroundColor(.white)
+                                    Text(party.partyCode != nil ? "Room \(party.partyCode!) active" : "Share a code and play the same music, in time")
+                                        .font(.system(size: 12.5))
+                                        .foregroundColor(VenomPalette.onSurfaceVariant)
+                                        .lineLimit(1)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundColor(VenomPalette.onSurfaceVariant)
+                            }
+                            .padding(14)
+                        }
+                    }
+                    .liquidGlass(enabled: library.liquidGlass, cornerRadius: 20, tint: library.theme.color)
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("AUDIO QUALITY")
+                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                            .tracking(1.6)
+                            .foregroundColor(VenomPalette.onSurfaceVariant)
+                            .padding(.leading, 4)
+
+                        VStack(spacing: 0) {
+                            Button { showEQ = true } label: {
+                                HStack(spacing: 14) {
+                                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                        .fill(Color(red: 0.62, green: 0.31, blue: 0.87))
+                                        .frame(width: 32, height: 32)
+                                        .overlay(Image(systemName: "puzzlepiece.extension.fill").font(.system(size: 15)).foregroundColor(.white))
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("Sources & Equalizer").font(.system(size: 15.5, weight: .semibold)).foregroundColor(.white)
+                                        Text("Venom stream • \(library.eqPreset.rawValue) EQ").font(.system(size: 12.5)).foregroundColor(VenomPalette.onSurfaceVariant)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "chevron.right").font(.system(size: 13)).foregroundColor(VenomPalette.onSurfaceVariant)
+                                }
+                                .padding(14)
+                            }
+                            Divider().background(Color.white.opacity(0.08))
+                            HStack {
+                                Text("Direct Source Stream").font(.system(size: 15.5, weight: .medium)).foregroundColor(.white)
+                                Spacer()
+                                Toggle("", isOn: $directStream).labelsHidden().tint(library.theme.color)
+                            }
+                            .padding(.horizontal, 14).padding(.vertical, 10)
+                            Divider().background(Color.white.opacity(0.08))
+                            HStack(spacing: 12) {
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                    .fill(Color(red: 0.22, green: 0.50, blue: 0.96))
+                                    .frame(width: 30, height: 30)
+                                    .overlay(Image(systemName: "wifi").font(.system(size: 14)).foregroundColor(.white))
+                                Text("On Wi-Fi").font(.system(size: 15, weight: .medium)).foregroundColor(.white)
+                                Text("CONNECTED")
+                                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                                    .foregroundColor(library.theme.color)
+                                    .padding(.horizontal, 7).padding(.vertical, 3)
+                                    .background(library.theme.color.opacity(0.18))
+                                    .clipShape(Capsule())
+                                Spacer()
+                                Text("Lossless").font(.system(size: 14)).foregroundColor(VenomPalette.onSurfaceVariant)
+                            }
+                            .padding(14)
+                            Divider().background(Color.white.opacity(0.08))
+                            HStack(spacing: 12) {
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                    .fill(Color(red: 0.16, green: 0.76, blue: 0.36))
+                                    .frame(width: 30, height: 30)
+                                    .overlay(Image(systemName: "cellularbars").font(.system(size: 14)).foregroundColor(.white))
+                                Text("On mobile data").font(.system(size: 15, weight: .medium)).foregroundColor(.white)
+                                Spacer()
+                                Text("Lossless").font(.system(size: 14)).foregroundColor(VenomPalette.onSurfaceVariant)
+                            }
+                            .padding(14)
+                        }
+                        .liquidGlass(enabled: library.liquidGlass, cornerRadius: 20, tint: library.theme.color)
+                    }
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("SETTINGS")
+                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                            .tracking(1.6)
+                            .foregroundColor(VenomPalette.onSurfaceVariant)
+                            .padding(.leading, 4)
+
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                            ForEach(filteredCategories) { tile in
+                                Button {
+                                    handleCategoryTap(tile.id)
+                                } label: {
+                                    ZStack(alignment: .bottomTrailing) {
+                                        Image(systemName: tile.icon)
+                                            .font(.system(size: 62, weight: .bold))
+                                            .foregroundColor(tile.color.opacity(0.14))
+                                            .offset(x: 10, y: 12)
+
+                                        VStack(alignment: .leading, spacing: 0) {
+                                            Circle()
+                                                .fill(tile.color.opacity(0.22))
+                                                .frame(width: 34, height: 34)
+                                                .overlay(Image(systemName: tile.icon).font(.system(size: 15, weight: .semibold)).foregroundColor(tile.color))
+                                            Spacer()
+                                            Text(tile.title)
+                                                .font(.system(size: 15, weight: .semibold))
+                                                .foregroundColor(.white)
+                                                .lineLimit(1)
+                                        }
+                                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                                        .padding(14)
+                                    }
+                                    .frame(height: 106)
+                                    .liquidGlass(enabled: library.liquidGlass, cornerRadius: 20, tint: tile.color)
+                                }
+                            }
+                        }
+                    }
+
+                    VStack(spacing: 6) {
+                        VenomMarkView(style: library.iconStyle, themeColor: library.theme.color, size: 34)
+                        Text("Venom 2.1.64")
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundColor(VenomPalette.onSurfaceVariant)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 16)
+                }
+                .padding(.horizontal, 18)
+                .padding(.bottom, 36)
+            }
+        }
+        .sheet(isPresented: $showAccount) { AccountSheet().environmentObject(library) }
+        .sheet(isPresented: $showParty) { ListenTogetherSheet().environmentObject(party).environmentObject(library) }
+        .sheet(isPresented: $showReplay) { ReplaySheet().environmentObject(library).environmentObject(audio) }
+        .sheet(isPresented: $showEQ) { EqualizerSheet().environmentObject(library).environmentObject(audio) }
+        .sheet(isPresented: $showDownloads) { DownloadManagerSheet().environmentObject(library).environmentObject(audio) }
+        .sheet(isPresented: $showAppearance) { AppearanceSheet().environmentObject(library) }
+        .sheet(isPresented: $showDiscord) { DiscordSheet().environmentObject(library).environmentObject(audio) }
+        .sheet(isPresented: $showSpotify) { SpotifyImportSheet().environmentObject(library) }
+        .sheet(isPresented: $showBackup) { BackupSheet().environmentObject(library) }
+        .sheet(isPresented: $showLocalPicker) { LocalAudioPicker { library.importLocalAudio(urls: $0) } }
+    }
+
+    private func handleCategoryTap(_ id: String) {
+        switch id {
+        case "downloads", "storage": showDownloads = true
+        case "playback", "performance": showEQ = true
+        case "appearance": showAppearance = true
+        case "local": showLocalPicker = true
+        case "backup": showBackup = true
+        case "content": showSpotify = true
+        case "misc": showDiscord = true
+        case "language":
+            dismiss()
+            library.onboardingCompleted = false
+        default: showAppearance = true
+        }
+    }
+}
+
+struct AppearanceSheet: View {
+    @EnvironmentObject var library: LibraryStore
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 18) {
                     VenomPassCardView(
                         name: library.displayName.isEmpty ? (library.session?.displayName ?? "Listener") : library.displayName,
                         theme: library.theme,
                         iconStyle: library.iconStyle
                     )
 
-                    VStack(spacing: 2) {
-                        settingsRow(icon: "person.crop.circle.fill", title: library.session?.displayName ?? "Venom Account", subtitle: library.session != nil ? "@\(library.session!.username) • Synced" : "Sign in to sync likes & history") {
-                            showAccount = true
-                        }
-                        Divider().background(VenomPalette.outline)
-                        settingsRow(icon: "person.2.wave.2.fill", title: "Listen Together", subtitle: party.partyCode != nil ? "Connected: \(party.partyCode!)" : "Real-time listening rooms") {
-                            showParty = true
-                        }
-                        Divider().background(VenomPalette.outline)
-                        settingsRow(icon: "chart.bar.fill", title: "Venom Replay", subtitle: "\(library.totalMinutesListened) min • \(library.totalPlayCount) plays") {
-                            showReplay = true
-                        }
-                        Divider().background(VenomPalette.outline)
-                        settingsRow(icon: "slider.vertical.3", title: "Audio & Equalizer", subtitle: "\(library.eqPreset.rawValue) • Crossfade \(Int(library.crossfadeSeconds))s") {
-                            showEQ = true
-                        }
-                        Divider().background(VenomPalette.outline)
-                        settingsRow(icon: "arrow.down.circle.fill", title: "Offline Downloads", subtitle: String(format: "%d tracks • %.1f MB", library.downloads.count, library.downloadsSizeMB)) {
-                            showDownloads = true
-                        }
-                        Divider().background(VenomPalette.outline)
-                        settingsRow(icon: "gamecontroller.fill", title: "Discord RPC", subtitle: library.discordRpcEnabled ? "Enabled" : "Show live track on Discord") {
-                            showDiscord = true
-                        }
-                        Divider().background(VenomPalette.outline)
-                        settingsRow(icon: "square.and.arrow.down.on.square.fill", title: "Spotify Import", subtitle: "Import public Spotify playlists") {
-                            showSpotify = true
-                        }
-                        Divider().background(VenomPalette.outline)
-                        settingsRow(icon: "icloud.and.arrow.up.fill", title: "Backup & Restore", subtitle: "Export or restore via Files / iCloud") {
-                            showBackup = true
-                        }
-                        Divider().background(VenomPalette.outline)
-                        settingsRow(icon: "sparkles", title: "Welcome & Venom Pass", subtitle: "Re-open onboarding setup") {
-                            dismiss()
-                            library.onboardingCompleted = false
-                        }
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 6)
-                    .background(VenomPalette.surface)
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(VenomPalette.outline, lineWidth: 0.6))
-
                     VStack(alignment: .leading, spacing: 12) {
                         HStack {
-                            Text("THEMES")
-                                .font(.system(size: 11, weight: .bold))
-                                .tracking(1.2)
-                                .foregroundColor(VenomPalette.onSurfaceVariant)
+                            Text("THEMES").font(.system(size: 11, weight: .bold, design: .monospaced)).tracking(1.2).foregroundColor(VenomPalette.onSurfaceVariant)
                             Spacer()
-                            Toggle("Liquid Glass", isOn: $library.liquidGlass)
-                                .labelsHidden()
-                                .tint(library.theme.color)
-                            Text("Glass")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundColor(VenomPalette.onSurfaceVariant)
+                            Toggle("Liquid Glass", isOn: $library.liquidGlass).labelsHidden().tint(library.theme.color)
+                            Text("Glass").font(.system(size: 12, weight: .semibold)).foregroundColor(VenomPalette.onSurfaceVariant)
                         }
-
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 10) {
                                 ForEach(VenomTheme.allCases) { item in
                                     let active = library.theme == item
                                     Button {
-                                        withAnimation(.spring(response: 0.32, dampingFraction: 0.8)) {
-                                            library.theme = item
-                                        }
+                                        withAnimation(.spring(response: 0.32, dampingFraction: 0.8)) { library.theme = item }
                                     } label: {
                                         VStack(alignment: .leading, spacing: 6) {
-                                            ZStack(alignment: .topTrailing) {
-                                                LinearGradient(colors: [item.backdropColors[0], item.color.opacity(0.45), Color.black], startPoint: .topLeading, endPoint: .bottomTrailing)
-                                                    .frame(width: 118, height: 64)
-                                                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                                                if active {
-                                                    Image(systemName: "checkmark.circle.fill")
-                                                        .font(.system(size: 16))
-                                                        .foregroundColor(.white)
-                                                        .padding(6)
-                                                }
-                                            }
-                                            Text(item.rawValue)
-                                                .font(.system(size: 13.5, weight: .bold))
-                                                .foregroundColor(.white)
-                                            Text(item.tagline)
-                                                .font(.system(size: 10.5))
-                                                .foregroundColor(VenomPalette.onSurfaceVariant)
-                                                .lineLimit(1)
+                                            LinearGradient(colors: [item.backdropColors[0], item.color.opacity(0.45), Color.black], startPoint: .topLeading, endPoint: .bottomTrailing)
+                                                .frame(width: 118, height: 64)
+                                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                            Text(item.rawValue).font(.system(size: 13.5, weight: .bold)).foregroundColor(.white)
+                                            Text(item.tagline).font(.system(size: 10.5)).foregroundColor(VenomPalette.onSurfaceVariant).lineLimit(1)
                                         }
-                                        .frame(width: 118)
-                                        .padding(8)
+                                        .frame(width: 118).padding(8)
                                         .background(active ? item.color.opacity(0.16) : VenomPalette.surfaceVariant)
                                         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                                .stroke(active ? item.color : Color.white.opacity(0.08), lineWidth: active ? 1.5 : 0.7)
-                                        )
+                                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(active ? item.color : Color.white.opacity(0.08), lineWidth: active ? 1.5 : 0.7))
                                     }
                                 }
                             }
@@ -681,35 +871,22 @@ struct SettingsSheet: View {
                     .liquidGlass(enabled: library.liquidGlass, cornerRadius: 18, tint: library.theme.color)
 
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("APP ICON")
-                            .font(.system(size: 11, weight: .bold))
-                            .tracking(1.2)
-                            .foregroundColor(VenomPalette.onSurfaceVariant)
-
+                        Text("APP ICON").font(.system(size: 11, weight: .bold, design: .monospaced)).tracking(1.2).foregroundColor(VenomPalette.onSurfaceVariant)
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 12) {
                                 ForEach(VenomIconStyle.allCases) { style in
                                     let active = library.iconStyle == style
                                     Button {
-                                        withAnimation(.spring(response: 0.3, dampingFraction: 0.78)) {
-                                            library.iconStyle = style
-                                        }
+                                        withAnimation(.spring(response: 0.3, dampingFraction: 0.78)) { library.iconStyle = style }
                                     } label: {
                                         VStack(spacing: 6) {
                                             VenomMarkView(style: style, themeColor: style.ringColor, size: 46)
-                                            Text(style.rawValue)
-                                                .font(.system(size: 11, weight: active ? .bold : .medium))
-                                                .foregroundColor(active ? library.theme.color : .white.opacity(0.75))
-                                                .lineLimit(1)
+                                            Text(style.rawValue).font(.system(size: 11, weight: active ? .bold : .medium)).foregroundColor(active ? library.theme.color : .white.opacity(0.75)).lineLimit(1)
                                         }
-                                        .frame(width: 74)
-                                        .padding(.vertical, 8)
+                                        .frame(width: 74).padding(.vertical, 8)
                                         .background(active ? library.theme.color.opacity(0.14) : Color.clear)
                                         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                                .stroke(active ? library.theme.color : Color.clear, lineWidth: 1.2)
-                                        )
+                                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(active ? library.theme.color : Color.clear, lineWidth: 1.2))
                                     }
                                 }
                             }
@@ -717,81 +894,17 @@ struct SettingsSheet: View {
                     }
                     .padding(16)
                     .liquidGlass(enabled: library.liquidGlass, cornerRadius: 18, tint: library.theme.color)
-
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("STORAGE")
-                            .font(.system(size: 11, weight: .bold))
-                            .tracking(1.1)
-                            .foregroundColor(VenomPalette.onSurfaceVariant)
-                        Button { library.clearHistory() } label: {
-                            HStack {
-                                Text("Clear Listening & Search History")
-                                    .font(.system(size: 15, weight: .medium))
-                                    .foregroundColor(.red)
-                                Spacer()
-                                Image(systemName: "trash").foregroundColor(.red.opacity(0.85))
-                            }
-                            .padding(.vertical, 6)
-                        }
-                    }
-                    .padding(16)
-                    .background(VenomPalette.surface)
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(VenomPalette.outline, lineWidth: 0.6))
-
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Venom iOS")
-                            .font(.system(size: 15, weight: .bold))
-                            .foregroundColor(.white)
-                        Text("Version 2.1.63 (Build 63)")
-                            .font(.system(size: 13))
-                            .foregroundColor(VenomPalette.onSurfaceVariant)
-                        Text("https://venom.mom/altstore/source.json")
-                            .font(.system(size: 12))
-                            .foregroundColor(library.theme.color)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(16)
-                    .background(VenomPalette.surface)
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(VenomPalette.outline, lineWidth: 0.6))
                 }
                 .padding(18)
             }
             .background(Color.black.ignoresSafeArea())
-            .navigationTitle("Settings")
+            .navigationTitle("Appearance")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }.foregroundColor(library.theme.color)
                 }
             }
-            .sheet(isPresented: $showAccount) { AccountSheet().environmentObject(library) }
-            .sheet(isPresented: $showParty) { ListenTogetherSheet().environmentObject(party).environmentObject(library) }
-            .sheet(isPresented: $showReplay) { ReplaySheet().environmentObject(library).environmentObject(audio) }
-            .sheet(isPresented: $showEQ) { EqualizerSheet().environmentObject(library).environmentObject(audio) }
-            .sheet(isPresented: $showDownloads) { DownloadManagerSheet().environmentObject(library).environmentObject(audio) }
-            .sheet(isPresented: $showDiscord) { DiscordSheet().environmentObject(library).environmentObject(audio) }
-            .sheet(isPresented: $showSpotify) { SpotifyImportSheet().environmentObject(library) }
-            .sheet(isPresented: $showBackup) { BackupSheet().environmentObject(library) }
-        }
-    }
-
-    private func settingsRow(icon: String, title: String, subtitle: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: icon)
-                    .font(.system(size: 19))
-                    .foregroundColor(library.theme.color)
-                    .frame(width: 28)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.system(size: 15, weight: .semibold)).foregroundColor(.white)
-                    Text(subtitle).font(.system(size: 12.5)).foregroundColor(VenomPalette.onSurfaceVariant)
-                }
-                Spacer()
-                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundColor(VenomPalette.onSurfaceVariant)
-            }
-            .padding(.vertical, 10)
         }
     }
 }

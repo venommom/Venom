@@ -46,18 +46,18 @@ jobs:
           mkdir -p out/Payload
           cp -R ios/build/Build/Products/Release-iphoneos/Venom.app out/Payload/
           cd out
-          zip -r -y ../Venom-2.1.63.ipa Payload
-          ls -lh ../Venom-2.1.63.ipa
+          zip -r -y ../Venom-2.1.64.ipa Payload
+          ls -lh ../Venom-2.1.64.ipa
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
           name: Venom-iOS-IPA
-          path: Venom-2.1.63.ipa
+          path: Venom-2.1.64.ipa
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.1.63
-          name: Venom iOS v2.1.63
-          files: Venom-2.1.63.ipa
+          tag_name: v2.1.64
+          name: Venom iOS v2.1.64
+          files: Venom-2.1.64.ipa
