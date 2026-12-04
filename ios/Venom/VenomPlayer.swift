@@ -743,7 +743,7 @@ struct SettingsSheet: View {
                         Text("Venom iOS")
                             .font(.system(size: 15, weight: .bold))
                             .foregroundColor(.white)
-                        Text("Version 2.1.62 (Build 62)")
+                        Text("Version 2.1.63 (Build 63)")
                             .font(.system(size: 13))
                             .foregroundColor(VenomPalette.onSurfaceVariant)
                         Text("https://venom.mom/altstore/source.json")

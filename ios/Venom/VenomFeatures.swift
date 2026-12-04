@@ -1123,172 +1123,234 @@ struct OnboardingView: View {
     @State private var step = 0
     @State private var nameInput = ""
     @State private var showAccount = false
+    @State private var showThemePicker = false
 
     var body: some View {
         ZStack {
             ThemeBackdropView(theme: library.theme)
 
             VStack(spacing: 0) {
+                if step == 0 {
+                    welcomeStep
+                } else if step == 1 {
+                    nameStep
+                } else {
+                    connectStep
+                }
+            }
+            .padding(.horizontal, 26)
+
+            VStack {
                 HStack {
                     if step > 0 {
                         Button {
-                            withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) { step -= 1 }
+                            withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) { step -= 1 }
                         } label: {
                             Image(systemName: "chevron.left")
                                 .font(.system(size: 16, weight: .semibold))
                                 .foregroundColor(.white)
-                                .frame(width: 36, height: 36)
-                                .liquidGlass(enabled: true, cornerRadius: 18, tint: library.theme.color)
-                        }
-                    } else {
-                        Spacer().frame(width: 36, height: 36)
-                    }
-                    Spacer()
-                    HStack(spacing: 6) {
-                        ForEach(0..<3, id: \.self) { i in
-                            Capsule()
-                                .fill(i == step ? library.theme.color : Color.white.opacity(0.22))
-                                .frame(width: i == step ? 22 : 7, height: 7)
-                                .animation(.spring(response: 0.3, dampingFraction: 0.8), value: step)
+                                .frame(width: 38, height: 38)
+                                .liquidGlass(enabled: true, cornerRadius: 19, tint: library.theme.color)
                         }
                     }
                     Spacer()
-                    Button("Skip") {
-                        finishOnboarding()
+                    Button {
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                            showThemePicker.toggle()
+                        }
+                    } label: {
+                        Image(systemName: "paintpalette.fill")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundColor(library.theme.color)
+                            .frame(width: 38, height: 38)
+                            .liquidGlass(enabled: true, cornerRadius: 19, tint: library.theme.color)
                     }
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.65))
                 }
-                .padding(.horizontal, 22)
-                .padding(.top, 14)
+                .padding(.horizontal, 20)
+                .padding(.top, 10)
 
-                Spacer()
-
-                if step == 0 {
-                    VStack(spacing: 20) {
-                        VenomMarkView(style: library.iconStyle, themeColor: library.theme.color, size: 96)
-                        VStack(spacing: 10) {
-                            Text("Welcome to Venom")
-                                .font(.system(size: 34, weight: .heavy))
-                                .tracking(-0.6)
-                                .foregroundColor(.white)
-                            Text("Stream millions of tracks, synced lyrics, offline downloads, and real-time listening rooms.")
-                                .font(.system(size: 15.5))
-                                .foregroundColor(.white.opacity(0.72))
-                                .multilineTextAlignment(.center)
-                                .padding(.horizontal, 18)
-                        }
-                    }
-                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
-                } else if step == 1 {
-                    VStack(spacing: 20) {
-                        VStack(spacing: 6) {
-                            Text("Your Venom Pass")
-                                .font(.system(size: 28, weight: .bold))
-                                .foregroundColor(.white)
-                            Text("What should we call you?")
-                                .font(.system(size: 14.5))
-                                .foregroundColor(.white.opacity(0.65))
-                        }
-
-                        VenomPassCardView(
-                            name: nameInput.isEmpty ? (library.displayName.isEmpty ? "Listener" : library.displayName) : nameInput,
-                            theme: library.theme,
-                            iconStyle: library.iconStyle
-                        )
-                        .padding(.horizontal, 22)
-
-                        TextField("Enter your name", text: $nameInput)
-                            .font(.system(size: 16, weight: .medium))
-                            .foregroundColor(.white)
-                            .padding(14)
-                            .liquidGlass(enabled: true, cornerRadius: 14, tint: library.theme.color)
-                            .padding(.horizontal, 22)
-                    }
-                    .transition(.opacity)
-                } else {
-                    VStack(spacing: 20) {
-                        VStack(spacing: 6) {
-                            Text("Pick Your Vibe")
-                                .font(.system(size: 28, weight: .bold))
-                                .foregroundColor(.white)
-                            Text("Switch themes & Liquid Glass anytime in Settings.")
-                                .font(.system(size: 14.5))
-                                .foregroundColor(.white.opacity(0.65))
-                        }
-
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 12) {
-                                ForEach(VenomTheme.allCases) { item in
-                                    let active = library.theme == item
-                                    Button {
-                                        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
-                                            library.theme = item
-                                        }
-                                    } label: {
-                                        VStack(alignment: .leading, spacing: 8) {
-                                            LinearGradient(colors: [item.backdropColors[0], item.color.opacity(0.55), Color.black], startPoint: .topLeading, endPoint: .bottomTrailing)
-                                                .frame(width: 130, height: 82)
-                                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                                            Text(item.rawValue)
-                                                .font(.system(size: 15, weight: .bold))
-                                                .foregroundColor(.white)
-                                            Text(item.tagline)
-                                                .font(.system(size: 11.5))
-                                                .foregroundColor(.white.opacity(0.65))
-                                                .lineLimit(1)
-                                        }
-                                        .frame(width: 130)
-                                        .padding(10)
-                                        .liquidGlass(enabled: true, cornerRadius: 18, tint: active ? item.color : .white)
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                                .stroke(active ? item.color : Color.clear, lineWidth: 1.8)
-                                        )
+                if showThemePicker {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(VenomTheme.allCases) { item in
+                                let active = library.theme == item
+                                Button {
+                                    withAnimation(.easeInOut(duration: 0.25)) { library.theme = item }
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        Circle().fill(item.color).frame(width: 10, height: 10)
+                                        Text(item.rawValue)
+                                            .font(.system(size: 12.5, weight: .semibold))
+                                            .foregroundColor(.white)
                                     }
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 7)
+                                    .liquidGlass(enabled: true, cornerRadius: 16, tint: active ? item.color : .white)
+                                    .overlay(Capsule().stroke(active ? item.color : Color.clear, lineWidth: 1.2))
                                 }
                             }
-                            .padding(.horizontal, 22)
                         }
-
-                        Button {
-                            showAccount = true
-                        } label: {
-                            Label(library.session != nil ? "Signed in as @\(library.session!.username)" : "Sign in to Venom Account (Optional)", systemImage: "person.crop.circle.fill")
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundColor(.white)
-                                .padding(.horizontal, 18)
-                                .padding(.vertical, 11)
-                                .liquidGlass(enabled: true, cornerRadius: 14, tint: library.theme.color)
-                        }
+                        .padding(.horizontal, 20)
                     }
-                    .transition(.opacity)
+                    .padding(.top, 8)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
                 }
-
                 Spacer()
-
-                Button {
-                    if step < 2 {
-                        withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) { step += 1 }
-                    } else {
-                        finishOnboarding()
-                    }
-                } label: {
-                    Text(step == 0 ? "Get Started" : (step == 1 ? "Continue" : "Start Listening"))
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 15)
-                        .background(library.theme.color)
-                        .clipShape(Capsule())
-                        .shadow(color: library.theme.color.opacity(0.45), radius: 16, y: 6)
-                }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 30)
             }
         }
         .onAppear { nameInput = library.displayName }
         .sheet(isPresented: $showAccount) { AccountSheet().environmentObject(library) }
+    }
+
+    private var welcomeStep: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Spacer().frame(height: 58)
+            Text("VENOM · V2.1.63")
+                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .tracking(1.6)
+                .foregroundColor(.white.opacity(0.55))
+
+            Spacer()
+            HStack {
+                Spacer()
+                VenomMarkView(style: library.iconStyle, themeColor: library.theme.color, size: 196)
+                Spacer()
+            }
+            Spacer()
+
+            Text("Welcome to")
+                .font(.system(size: 28, weight: .bold))
+                .tracking(-0.5)
+                .foregroundColor(.white.opacity(0.72))
+            Text("Venom")
+                .font(.system(size: 74, weight: .heavy))
+                .tracking(-3.2)
+                .foregroundColor(.white)
+                .padding(.top, -6)
+            Text("Your music, your way. Pure sound, zero noise.")
+                .font(.system(size: 16.5))
+                .foregroundColor(.white.opacity(0.66))
+                .padding(.top, 4)
+
+            Spacer().frame(height: 28)
+
+            Button {
+                withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { step = 1 }
+            } label: {
+                Text("Get started")
+                    .font(.system(size: 16.5, weight: .bold))
+                    .foregroundColor(.black)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 54)
+                    .background(Color.white)
+                    .clipShape(Capsule())
+            }
+
+            Text("TAP ANYWHERE TO CONTINUE")
+                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                .tracking(1.5)
+                .foregroundColor(.white.opacity(0.4))
+                .frame(maxWidth: .infinity)
+                .padding(.top, 12)
+                .padding(.bottom, 18)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { step = 1 }
+        }
+    }
+
+    private var nameStep: some View {
+        let trimmed = nameInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        return VStack(alignment: .leading, spacing: 18) {
+            Spacer().frame(height: 64)
+            VenomPassCardView(
+                name: trimmed.isEmpty ? "Listener" : trimmed,
+                theme: library.theme,
+                iconStyle: library.iconStyle
+            )
+            .rotationEffect(.degrees(-2.5))
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("What should we call you?")
+                    .font(.system(size: 26, weight: .bold))
+                    .foregroundColor(.white)
+                Text("This appears on your Venom Pass and Home greeting.")
+                    .font(.system(size: 14))
+                    .foregroundColor(.white.opacity(0.62))
+            }
+            .padding(.top, 6)
+
+            TextField("Your name", text: $nameInput)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundColor(.white)
+                .padding(15)
+                .liquidGlass(enabled: true, cornerRadius: 16, tint: library.theme.color)
+
+            Spacer()
+
+            Button {
+                library.displayName = trimmed
+                withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { step = 2 }
+            } label: {
+                Text("Continue")
+                    .font(.system(size: 16.5, weight: .bold))
+                    .foregroundColor(trimmed.isEmpty ? .white.opacity(0.4) : .black)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 54)
+                    .background(trimmed.isEmpty ? Color.white.opacity(0.15) : Color.white)
+                    .clipShape(Capsule())
+            }
+            .disabled(trimmed.isEmpty)
+            .padding(.bottom, 22)
+        }
+    }
+
+    private var connectStep: some View {
+        let holder = nameInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        return VStack(alignment: .leading, spacing: 18) {
+            Spacer().frame(height: 64)
+            VenomPassCardView(
+                name: holder.isEmpty ? "Listener" : holder,
+                theme: library.theme,
+                iconStyle: library.iconStyle
+            )
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Sync your library")
+                    .font(.system(size: 26, weight: .bold))
+                    .foregroundColor(.white)
+                Text("Sign in to Venom to sync likes, history, and listening rooms across all your devices.")
+                    .font(.system(size: 14.5))
+                    .foregroundColor(.white.opacity(0.65))
+            }
+            .padding(.top, 6)
+
+            Spacer()
+
+            Button {
+                showAccount = true
+            } label: {
+                Text(library.session != nil ? "Signed in as @\(library.session!.username)" : "Sign in to Venom")
+                    .font(.system(size: 16.5, weight: .bold))
+                    .foregroundColor(.black)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 54)
+                    .background(Color.white)
+                    .clipShape(Capsule())
+            }
+
+            Button {
+                finishOnboarding()
+            } label: {
+                Text(library.session != nil ? "Start listening" : "Continue without account")
+                    .font(.system(size: 14.5, weight: .semibold))
+                    .foregroundColor(.white.opacity(0.68))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10)
+            }
+            .padding(.bottom, 18)
+        }
     }
 
     private func finishOnboarding() {
