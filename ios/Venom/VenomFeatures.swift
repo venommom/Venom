@@ -524,3 +524,234 @@ struct LocalAudioPicker: UIViewControllerRepresentable {
         }
     }
 }
+
+struct VenomMarkView: View {
+    let style: VenomIconStyle
+    let themeColor: Color
+    var size: CGFloat = 42
+
+    @State private var breathe = false
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(RadialGradient(colors: [themeColor.opacity(0.45), .clear], center: .center, startRadius: 4, endRadius: size * 0.72))
+                .frame(width: size * 1.4, height: size * 1.4)
+                .scaleEffect(breathe ? 1.06 : 0.96)
+
+            ZStack {
+                Image("VenomLogo")
+                    .resizable()
+                    .scaledToFill()
+                    .saturation(style == .monochrome ? 0 : 1)
+                if let tint = style.tintColor {
+                    Circle().fill(tint).blendMode(.plusLighter)
+                }
+            }
+            .frame(width: size, height: size)
+            .clipShape(Circle())
+            .overlay(
+                Circle().stroke(
+                    LinearGradient(
+                        colors: [Color.white.opacity(style == .liquidGlass ? 0.65 : 0.35), style.ringColor, Color.white.opacity(0.08)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: style == .liquidGlass ? 1.6 : 1.1
+                )
+            )
+            .shadow(color: style.ringColor.opacity(0.45), radius: 10, y: 3)
+        }
+        .frame(width: size, height: size)
+        .onAppear {
+            withAnimation(.easeInOut(duration: 2.6).repeatForever(autoreverses: true)) {
+                breathe = true
+            }
+        }
+    }
+}
+
+struct ThemeBackdropView: View {
+    let theme: VenomTheme
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: theme.backdropColors, startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
+                let t = timeline.date.timeIntervalSinceReferenceDate
+                Canvas { ctx, size in
+                    switch theme {
+                    case .space:
+                        drawSpaceScene(ctx: &ctx, size: size, t: t)
+                    case .vice:
+                        drawViceScene(ctx: &ctx, size: size, t: t)
+                    case .doom:
+                        drawDoomScene(ctx: &ctx, size: size, t: t)
+                    case .winter:
+                        drawWinterScene(ctx: &ctx, size: size, t: t)
+                    case .venom:
+                        drawVenomScene(ctx: &ctx, size: size, t: t)
+                    }
+                }
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+        }
+    }
+
+    private func drawSpaceScene(ctx: inout GraphicsContext, size: CGSize, t: Double) {
+        for i in 0..<65 {
+            let seed = Double(i * 73 + 19)
+            let x = (sin(seed * 1.37) * 0.5 + 0.5) * size.width
+            let y = (cos(seed * 2.13) * 0.5 + 0.5) * (size.height * 0.58)
+            let twinkle = 0.25 + 0.55 * (sin(t * 1.4 + seed) * 0.5 + 0.5)
+            let r = (i % 5 == 0) ? 1.7 : 1.0
+            ctx.fill(Path(ellipseIn: CGRect(x: x, y: y, width: r * 2, height: r * 2)), with: .color(Color.white.opacity(twinkle)))
+        }
+
+        let cx = size.width * 0.72
+        let cy = size.height * 0.23
+        let bhRadius = min(size.width, 420) * 0.14
+
+        let outerGlow = Path(ellipseIn: CGRect(x: cx - bhRadius * 2.7, y: cy - bhRadius * 1.9, width: bhRadius * 5.4, height: bhRadius * 3.8))
+        ctx.fill(outerGlow, with: .radialGradient(
+            Gradient(colors: [VenomTheme.space.accent3.opacity(0.42), VenomTheme.space.color.opacity(0.24), VenomTheme.space.accent2.opacity(0.08), .clear]),
+            center: CGPoint(x: cx, y: cy),
+            startRadius: bhRadius * 0.9,
+            endRadius: bhRadius * 2.6
+        ))
+
+        var disk = Path(ellipseIn: CGRect(x: cx - bhRadius * 2.35, y: cy - bhRadius * 0.44, width: bhRadius * 4.7, height: bhRadius * 0.88))
+        let rot = CGAffineTransform(translationX: cx, y: cy)
+            .rotated(by: -0.18 + sin(t * 0.25) * 0.02)
+            .translatedBy(x: -cx, y: -cy)
+        disk = disk.applying(rot)
+        ctx.stroke(disk, with: .linearGradient(
+            Gradient(colors: [VenomTheme.space.accent2.opacity(0.2), VenomTheme.space.accent3.opacity(0.95), VenomTheme.space.color, VenomTheme.space.accent2.opacity(0.25)]),
+            startPoint: CGPoint(x: cx - bhRadius * 2.2, y: cy),
+            endPoint: CGPoint(x: cx + bhRadius * 2.2, y: cy)
+        ), lineWidth: 10)
+
+        let halo = Path(ellipseIn: CGRect(x: cx - bhRadius * 1.08, y: cy - bhRadius * 1.08, width: bhRadius * 2.16, height: bhRadius * 2.16))
+        ctx.stroke(halo, with: .color(VenomTheme.space.accent3.opacity(0.85)), lineWidth: 3.5)
+
+        let core = Path(ellipseIn: CGRect(x: cx - bhRadius, y: cy - bhRadius, width: bhRadius * 2, height: bhRadius * 2))
+        ctx.fill(core, with: .color(.black))
+    }
+
+    private func drawViceScene(ctx: inout GraphicsContext, size: CGSize, t: Double) {
+        let cx = size.width * 0.74
+        let cy = size.height * 0.21
+        let r = min(size.width, 400) * 0.22
+        let sun = Path(ellipseIn: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2))
+        ctx.fill(sun, with: .linearGradient(
+            Gradient(colors: [VenomTheme.vice.accent2.opacity(0.65), VenomTheme.vice.color.opacity(0.55), VenomTheme.vice.accent3.opacity(0.1)]),
+            startPoint: CGPoint(x: cx, y: cy - r),
+            endPoint: CGPoint(x: cx, y: cy + r)
+        ))
+        let step: CGFloat = 28
+        let shift = CGFloat((t * 14).truncatingRemainder(dividingBy: Double(step)))
+        var y = size.height * 0.24 + shift
+        while y < size.height * 0.56 {
+            var p = Path()
+            p.move(to: CGPoint(x: 0, y: y))
+            p.addLine(to: CGPoint(x: size.width, y: y))
+            ctx.stroke(p, with: .color(VenomTheme.vice.accent3.opacity(0.11)), lineWidth: 0.7)
+            y += step
+        }
+    }
+
+    private func drawDoomScene(ctx: inout GraphicsContext, size: CGSize, t: Double) {
+        let cx = size.width * 0.72
+        let cy = size.height * 0.20
+        let pulse = 1.0 + 0.08 * sin(t * 1.5)
+        let r = min(size.width, 400) * 0.38 * pulse
+        let glow = Path(ellipseIn: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2))
+        ctx.fill(glow, with: .radialGradient(
+            Gradient(colors: [VenomTheme.doom.color.opacity(0.32), VenomTheme.doom.accent2.opacity(0.12), .clear]),
+            center: CGPoint(x: cx, y: cy),
+            startRadius: 10,
+            endRadius: r
+        ))
+    }
+
+    private func drawWinterScene(ctx: inout GraphicsContext, size: CGSize, t: Double) {
+        let aurora = Path(ellipseIn: CGRect(x: -40, y: 20, width: size.width + 80, height: 220))
+        ctx.fill(aurora, with: .radialGradient(
+            Gradient(colors: [VenomTheme.winter.color.opacity(0.28), VenomTheme.winter.accent2.opacity(0.12), .clear]),
+            center: CGPoint(x: size.width * 0.65, y: 120),
+            startRadius: 10,
+            endRadius: size.width * 0.65
+        ))
+        for i in 0..<42 {
+            let seed = Double(i * 47 + 13)
+            let x = ((sin(seed) * 0.5 + 0.5) * size.width + sin(t * 0.6 + seed) * 14).truncatingRemainder(dividingBy: size.width)
+            let y = ((t * (16 + Double(i % 12)) + seed * 19).truncatingRemainder(dividingBy: Double(size.height * 0.55)))
+            let r = (i % 4 == 0) ? 2.2 : 1.3
+            ctx.fill(Path(ellipseIn: CGRect(x: max(0, x), y: y, width: r * 2, height: r * 2)), with: .color(Color.white.opacity(0.55)))
+        }
+    }
+
+    private func drawVenomScene(ctx: inout GraphicsContext, size: CGSize, t: Double) {
+        let cx = size.width * 0.78
+        let cy = size.height * 0.16
+        let r = min(size.width, 400) * 0.42
+        let glow = Path(ellipseIn: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2))
+        ctx.fill(glow, with: .radialGradient(
+            Gradient(colors: [VenomTheme.venom.color.opacity(0.28 + 0.05 * sin(t)), .clear]),
+            center: CGPoint(x: cx, y: cy),
+            startRadius: 8,
+            endRadius: r
+        ))
+    }
+}
+
+struct LiquidGlassStyle: ViewModifier {
+    let enabled: Bool
+    let cornerRadius: CGFloat
+    let tint: Color
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                if enabled {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                            .fill(.ultraThinMaterial)
+                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                            .fill(
+                                LinearGradient(
+                                    colors: [Color.white.opacity(0.11), tint.opacity(0.06), Color.black.opacity(0.45)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                    }
+                } else {
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .fill(VenomPalette.surface)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .stroke(
+                        LinearGradient(
+                            colors: [Color.white.opacity(enabled ? 0.28 : 0.08), Color.white.opacity(0.05), tint.opacity(enabled ? 0.22 : 0.04)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: enabled ? 0.9 : 0.6
+                    )
+            )
+    }
+}
+
+extension View {
+    func liquidGlass(enabled: Bool = true, cornerRadius: CGFloat = 18, tint: Color = .white) -> some View {
+        modifier(LiquidGlassStyle(enabled: enabled, cornerRadius: cornerRadius, tint: tint))
+    }
+}
+

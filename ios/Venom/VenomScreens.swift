@@ -14,7 +14,7 @@ struct VenomRootView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            VenomPalette.background.ignoresSafeArea()
+            ThemeBackdropView(theme: library.theme)
 
             Group {
                 switch selectedTab {
@@ -44,7 +44,7 @@ struct VenomRootView: View {
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
 
-                FloatingBottomBar(selected: $selectedTab, accent: library.theme.color)
+                FloatingBottomBar(selected: $selectedTab, accent: library.theme.color, glass: library.liquidGlass)
                     .padding(.horizontal, 19)
                     .padding(.bottom, 6)
             }
@@ -83,6 +83,7 @@ struct VenomRootView: View {
 struct FloatingBottomBar: View {
     @Binding var selected: VenomTab
     let accent: Color
+    let glass: Bool
     @Namespace private var pillNS
 
     var body: some View {
@@ -101,13 +102,20 @@ struct FloatingBottomBar: View {
                             .font(.system(size: 10, weight: isSelected ? .semibold : .medium))
                             .lineLimit(1)
                     }
-                    .foregroundColor(isSelected ? accent : .white.opacity(0.62))
+                    .foregroundColor(isSelected ? accent : .white.opacity(0.65))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 7)
                     .background {
                         if isSelected {
                             Capsule()
-                                .fill(Color.white.opacity(0.11))
+                                .fill(
+                                    LinearGradient(
+                                        colors: [Color.white.opacity(glass ? 0.18 : 0.11), accent.opacity(0.14)],
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    )
+                                )
+                                .overlay(Capsule().stroke(Color.white.opacity(glass ? 0.24 : 0.08), lineWidth: 0.6))
                                 .matchedGeometryEffect(id: "venomTabPill", in: pillNS)
                         }
                     }
@@ -115,11 +123,8 @@ struct FloatingBottomBar: View {
             }
         }
         .padding(4)
-        .background(.ultraThinMaterial)
-        .background(VenomPalette.surface.opacity(0.75))
-        .clipShape(Capsule())
-        .overlay(Capsule().stroke(Color.white.opacity(0.11), lineWidth: 0.8))
-        .shadow(color: .black.opacity(0.6), radius: 22, y: 8)
+        .liquidGlass(enabled: glass, cornerRadius: 32, tint: accent)
+        .shadow(color: .black.opacity(0.65), radius: 24, y: 10)
     }
 }
 
@@ -162,10 +167,71 @@ struct HomeTabView: View {
     @State private var loading = true
     @State private var errorMsg: String?
 
+    private var greetingTitle: String {
+        let hour = Calendar.current.component(.hour, from: Date())
+        let name = library.session?.displayName ?? "Listener"
+        if hour < 5 { return "Late night, \(name)" }
+        if hour < 12 { return "Good morning, \(name)" }
+        if hour < 18 { return "Good afternoon, \(name)" }
+        return "Good evening, \(name)"
+    }
+
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 24) {
-                ScreenHeader(title: "Home", onSettings: onOpenSettings)
+            VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack(spacing: 10) {
+                        VenomMarkView(style: library.iconStyle, themeColor: library.theme.color, size: 38)
+
+                        Button(action: onOpenReplay) {
+                            HStack(spacing: 4) {
+                                Text("REPLAY26")
+                                    .font(.system(size: 10.5, weight: .heavy))
+                                    .tracking(0.8)
+                                Image(systemName: "play.fill")
+                                    .font(.system(size: 8))
+                            }
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 6)
+                            .background(Color(red: 0xE5 / 255.0, green: 0x1B / 255.0, blue: 0x35 / 255.0))
+                            .clipShape(Capsule())
+                        }
+
+                        Spacer()
+
+                        Button(action: onOpenParty) {
+                            Image(systemName: "person.2.wave.2.fill")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundColor(.white.opacity(0.9))
+                                .frame(width: 36, height: 36)
+                                .liquidGlass(enabled: library.liquidGlass, cornerRadius: 18, tint: library.theme.color)
+                        }
+
+                        Button(action: onOpenSettings) {
+                            Image(systemName: "gearshape.fill")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundColor(.white.opacity(0.9))
+                                .frame(width: 36, height: 36)
+                                .liquidGlass(enabled: library.liquidGlass, cornerRadius: 18, tint: library.theme.color)
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(greetingTitle)
+                            .font(.system(size: 31, weight: .bold))
+                            .tracking(-0.5)
+                            .foregroundColor(.white)
+                            .shadow(color: library.theme.color.opacity(0.35), radius: 14, y: 2)
+                        Text("Sing like nobody's listening. Someone probably is.")
+                            .font(.system(size: 14, weight: .regular))
+                            .foregroundColor(.white.opacity(0.68))
+                    }
+                    .padding(.top, 4)
+                }
+                .padding(.horizontal, 18)
+                .padding(.top, 8)
+                .padding(.bottom, 16)
 
                 HStack(spacing: 10) {
                     Button(action: onOpenParty) {
@@ -179,9 +245,8 @@ struct HomeTabView: View {
                             }
                             Spacer()
                         }
-                        .padding(12)
-                        .background(VenomPalette.surfaceVariant)
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .padding(13)
+                        .liquidGlass(enabled: library.liquidGlass, cornerRadius: 18, tint: library.theme.color)
                     }
 
                     Button(action: onOpenReplay) {
@@ -195,9 +260,8 @@ struct HomeTabView: View {
                             }
                             Spacer()
                         }
-                        .padding(12)
-                        .background(VenomPalette.surfaceVariant)
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .padding(13)
+                        .liquidGlass(enabled: library.liquidGlass, cornerRadius: 18, tint: library.theme.color)
                     }
                 }
                 .padding(.horizontal, 18)

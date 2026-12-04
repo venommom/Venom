@@ -18,6 +18,7 @@ jobs:
         run: |
           if [ -f assets/Logo.png ]; then cp assets/Logo.png Logo.png; fi
           sips -z 1024 1024 Logo.png --out ios/Venom/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          sips -z 512 512 Logo.png --out ios/Venom/Assets.xcassets/VenomLogo.imageset/VenomLogo.png
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -45,18 +46,18 @@ jobs:
           mkdir -p out/Payload
           cp -R ios/build/Build/Products/Release-iphoneos/Venom.app out/Payload/
           cd out
-          zip -r -y ../Venom-2.1.59.ipa Payload
-          ls -lh ../Venom-2.1.59.ipa
+          zip -r -y ../Venom-2.1.60.ipa Payload
+          ls -lh ../Venom-2.1.60.ipa
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
           name: Venom-iOS-IPA
-          path: Venom-2.1.59.ipa
+          path: Venom-2.1.60.ipa
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.1.59
-          name: Venom iOS v2.1.59
-          files: Venom-2.1.59.ipa
+          tag_name: v2.1.60
+          name: Venom iOS v2.1.60
+          files: Venom-2.1.60.ipa

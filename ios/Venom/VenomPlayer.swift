@@ -110,14 +110,8 @@ struct MiniPlayerBar: View {
             }
             .frame(height: 2)
         }
-        .background(.ultraThinMaterial)
-        .background(VenomPalette.surface.opacity(0.72))
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(Color.white.opacity(0.11), lineWidth: 0.8)
-        )
-        .shadow(color: .black.opacity(0.55), radius: 16, y: 8)
+        .liquidGlass(enabled: library.liquidGlass, cornerRadius: 20, tint: library.theme.color)
+        .shadow(color: .black.opacity(0.6), radius: 18, y: 8)
         .offset(x: dragX * 0.25)
         .contentShape(Rectangle())
         .onTapGesture(perform: onExpand)
@@ -563,31 +557,103 @@ struct SettingsSheet: View {
                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(VenomPalette.outline, lineWidth: 0.6))
 
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("APPEARANCE")
-                            .font(.system(size: 11, weight: .bold))
-                            .tracking(1.1)
-                            .foregroundColor(VenomPalette.onSurfaceVariant)
-                        ForEach(VenomTheme.allCases) { item in
-                            Button { library.theme = item } label: {
-                                HStack(spacing: 12) {
-                                    Circle().fill(item.color).frame(width: 22, height: 22)
-                                    Text(item.rawValue)
-                                        .font(.system(size: 15, weight: .medium))
-                                        .foregroundColor(.white)
-                                    Spacer()
-                                    if library.theme == item {
-                                        Image(systemName: "checkmark").font(.system(size: 14, weight: .bold)).foregroundColor(item.color)
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            Text("THEMES")
+                                .font(.system(size: 11, weight: .bold))
+                                .tracking(1.2)
+                                .foregroundColor(VenomPalette.onSurfaceVariant)
+                            Spacer()
+                            Toggle("Liquid Glass", isOn: $library.liquidGlass)
+                                .labelsHidden()
+                                .tint(library.theme.color)
+                            Text("Glass")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundColor(VenomPalette.onSurfaceVariant)
+                        }
+
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 10) {
+                                ForEach(VenomTheme.allCases) { item in
+                                    let active = library.theme == item
+                                    Button {
+                                        withAnimation(.spring(response: 0.32, dampingFraction: 0.8)) {
+                                            library.theme = item
+                                        }
+                                    } label: {
+                                        VStack(alignment: .leading, spacing: 6) {
+                                            ZStack(alignment: .topTrailing) {
+                                                LinearGradient(colors: [item.backdropColors[0], item.color.opacity(0.45), Color.black], startPoint: .topLeading, endPoint: .bottomTrailing)
+                                                    .frame(width: 118, height: 64)
+                                                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                                if active {
+                                                    Image(systemName: "checkmark.circle.fill")
+                                                        .font(.system(size: 16))
+                                                        .foregroundColor(.white)
+                                                        .padding(6)
+                                                }
+                                            }
+                                            Text(item.rawValue)
+                                                .font(.system(size: 13.5, weight: .bold))
+                                                .foregroundColor(.white)
+                                            Text(item.tagline)
+                                                .font(.system(size: 10.5))
+                                                .foregroundColor(VenomPalette.onSurfaceVariant)
+                                                .lineLimit(1)
+                                        }
+                                        .frame(width: 118)
+                                        .padding(8)
+                                        .background(active ? item.color.opacity(0.16) : VenomPalette.surfaceVariant)
+                                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                                .stroke(active ? item.color : Color.white.opacity(0.08), lineWidth: active ? 1.5 : 0.7)
+                                        )
                                     }
                                 }
-                                .padding(.vertical, 8)
                             }
                         }
                     }
                     .padding(16)
-                    .background(VenomPalette.surface)
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(VenomPalette.outline, lineWidth: 0.6))
+                    .liquidGlass(enabled: library.liquidGlass, cornerRadius: 18, tint: library.theme.color)
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("APP ICON")
+                            .font(.system(size: 11, weight: .bold))
+                            .tracking(1.2)
+                            .foregroundColor(VenomPalette.onSurfaceVariant)
+
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 12) {
+                                ForEach(VenomIconStyle.allCases) { style in
+                                    let active = library.iconStyle == style
+                                    Button {
+                                        withAnimation(.spring(response: 0.3, dampingFraction: 0.78)) {
+                                            library.iconStyle = style
+                                        }
+                                    } label: {
+                                        VStack(spacing: 6) {
+                                            VenomMarkView(style: style, themeColor: style.ringColor, size: 46)
+                                            Text(style.rawValue)
+                                                .font(.system(size: 11, weight: active ? .bold : .medium))
+                                                .foregroundColor(active ? library.theme.color : .white.opacity(0.75))
+                                                .lineLimit(1)
+                                        }
+                                        .frame(width: 74)
+                                        .padding(.vertical, 8)
+                                        .background(active ? library.theme.color.opacity(0.14) : Color.clear)
+                                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                                .stroke(active ? library.theme.color : Color.clear, lineWidth: 1.2)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    .padding(16)
+                    .liquidGlass(enabled: library.liquidGlass, cornerRadius: 18, tint: library.theme.color)
 
                     VStack(alignment: .leading, spacing: 10) {
                         Text("STORAGE")
@@ -614,7 +680,7 @@ struct SettingsSheet: View {
                         Text("Venom iOS")
                             .font(.system(size: 15, weight: .bold))
                             .foregroundColor(.white)
-                        Text("Version 2.1.59 (Build 59)")
+                        Text("Version 2.1.60 (Build 60)")
                             .font(.system(size: 13))
                             .foregroundColor(VenomPalette.onSurfaceVariant)
                         Text("https://venom.mom/altstore/source.json")

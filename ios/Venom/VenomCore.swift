@@ -15,21 +15,103 @@ enum VenomPalette {
 }
 
 enum VenomTheme: String, CaseIterable, Identifiable {
-    case red = "Venom Red"
-    case purple = "Venom Purple"
-    case emerald = "Emerald"
-    case ocean = "Ocean Blue"
-    case mono = "Monochrome"
+    case space = "Space"
+    case venom = "Venom"
+    case vice = "Vice"
+    case doom = "Doom"
+    case winter = "Winter"
 
     var id: String { rawValue }
 
+    var tagline: String {
+        switch self {
+        case .space: return "Event horizon & starlight"
+        case .venom: return "Pure OLED & crimson"
+        case .vice: return "Neon sunset & synthwave"
+        case .doom: return "Forged emerald & steel"
+        case .winter: return "Glacier glass & snow"
+        }
+    }
+
     var color: Color {
         switch self {
-        case .red: return Color(red: 0xFA / 255.0, green: 0x2D / 255.0, blue: 0x48 / 255.0)
-        case .purple: return Color(red: 0x9D / 255.0, green: 0x4E / 255.0, blue: 0xDD / 255.0)
-        case .emerald: return Color(red: 0x22 / 255.0, green: 0xC5 / 255.0, blue: 0x5E / 255.0)
-        case .ocean: return Color(red: 0x3B / 255.0, green: 0x82 / 255.0, blue: 0xF6 / 255.0)
-        case .mono: return Color.white
+        case .space: return Color(red: 0xF5 / 255.0, green: 0xB9 / 255.0, blue: 0x5A / 255.0)
+        case .venom: return Color(red: 0xFF / 255.0, green: 0x2D / 255.0, blue: 0x55 / 255.0)
+        case .vice: return Color(red: 0xFF / 255.0, green: 0x2A / 255.0, blue: 0x85 / 255.0)
+        case .doom: return Color(red: 0x22 / 255.0, green: 0xC5 / 255.0, blue: 0x5E / 255.0)
+        case .winter: return Color(red: 0x7D / 255.0, green: 0xD3 / 255.0, blue: 0xFC / 255.0)
+        }
+    }
+
+    var accent2: Color {
+        switch self {
+        case .space: return Color(red: 0xD9 / 255.0, green: 0x77 / 255.0, blue: 0x24 / 255.0)
+        case .venom: return Color(red: 0xFF / 255.0, green: 0x6B / 255.0, blue: 0x81 / 255.0)
+        case .vice: return Color(red: 0xFF / 255.0, green: 0x9E / 255.0, blue: 0x3D / 255.0)
+        case .doom: return Color(red: 0xC6 / 255.0, green: 0xA4 / 255.0, blue: 0x5B / 255.0)
+        case .winter: return Color(red: 0x38 / 255.0, green: 0xBD / 255.0, blue: 0xF8 / 255.0)
+        }
+    }
+
+    var accent3: Color {
+        switch self {
+        case .space: return Color(red: 0xFF / 255.0, green: 0xE6 / 255.0, blue: 0xB3 / 255.0)
+        case .venom: return Color(red: 0xFF / 255.0, green: 0x9A / 255.0, blue: 0xAB / 255.0)
+        case .vice: return Color(red: 0x00 / 255.0, green: 0xF0 / 255.0, blue: 0xFF / 255.0)
+        case .doom: return Color(red: 0x94 / 255.0, green: 0xA3 / 255.0, blue: 0xB8 / 255.0)
+        case .winter: return Color(red: 0xE0 / 255.0, green: 0xF2 / 255.0, blue: 0xFE / 255.0)
+        }
+    }
+
+    var backdropColors: [Color] {
+        switch self {
+        case .space: return [Color(red: 0.04, green: 0.03, blue: 0.02), Color.black, Color.black]
+        case .venom: return [Color(red: 0.14, green: 0.02, blue: 0.05), Color.black, Color.black]
+        case .vice: return [Color(red: 0.18, green: 0.05, blue: 0.28), Color(red: 0.07, green: 0.03, blue: 0.14), Color.black]
+        case .doom: return [Color(red: 0.03, green: 0.12, blue: 0.07), Color(red: 0.02, green: 0.05, blue: 0.04), Color.black]
+        case .winter: return [Color(red: 0.04, green: 0.12, blue: 0.20), Color(red: 0.02, green: 0.05, blue: 0.09), Color.black]
+        }
+    }
+}
+
+enum VenomIconStyle: String, CaseIterable, Identifiable {
+    case classic = "Default"
+    case monochrome = "Monochrome"
+    case liquidGlass = "Liquid Glass"
+    case neonViolet = "Neon Violet"
+    case neonCyan = "Neon Cyan"
+    case space = "Space"
+    case vice = "Vice"
+    case doom = "Doom"
+    case winter = "Winter"
+
+    var id: String { rawValue }
+
+    var ringColor: Color {
+        switch self {
+        case .classic: return Color.white.opacity(0.25)
+        case .monochrome: return Color.white.opacity(0.6)
+        case .liquidGlass: return Color.white.opacity(0.55)
+        case .neonViolet: return Color(red: 0.62, green: 0.31, blue: 0.87)
+        case .neonCyan: return Color(red: 0.0, green: 0.92, blue: 1.0)
+        case .space: return VenomTheme.space.color
+        case .vice: return VenomTheme.vice.color
+        case .doom: return VenomTheme.doom.color
+        case .winter: return VenomTheme.winter.color
+        }
+    }
+
+    var tintColor: Color? {
+        switch self {
+        case .classic: return nil
+        case .monochrome: return Color.white
+        case .liquidGlass: return Color.white.opacity(0.22)
+        case .neonViolet: return Color(red: 0.62, green: 0.31, blue: 0.87).opacity(0.32)
+        case .neonCyan: return Color(red: 0.0, green: 0.92, blue: 1.0).opacity(0.28)
+        case .space: return VenomTheme.space.color.opacity(0.28)
+        case .vice: return VenomTheme.vice.color.opacity(0.32)
+        case .doom: return VenomTheme.doom.color.opacity(0.30)
+        case .winter: return VenomTheme.winter.color.opacity(0.28)
         }
     }
 }
@@ -228,8 +310,14 @@ final class LibraryStore: ObservableObject {
     @Published var crossfadeSeconds: Double = 0 {
         didSet { UserDefaults.standard.set(crossfadeSeconds, forKey: crossfadeKey) }
     }
-    @Published var theme: VenomTheme = .red {
+    @Published var theme: VenomTheme = .space {
         didSet { UserDefaults.standard.set(theme.rawValue, forKey: themeKey) }
+    }
+    @Published var iconStyle: VenomIconStyle = .classic {
+        didSet { UserDefaults.standard.set(iconStyle.rawValue, forKey: iconKey) }
+    }
+    @Published var liquidGlass: Bool = true {
+        didSet { UserDefaults.standard.set(liquidGlass, forKey: glassKey) }
     }
 
     private let likedKey = "venom_ios_liked_v1"
@@ -240,7 +328,9 @@ final class LibraryStore: ObservableObject {
     private let searchKey = "venom_ios_searches_v1"
     private let statsKey = "venom_ios_stats_v1"
     private let sessionKey = "venom_ios_session_v1"
-    private let themeKey = "venom_ios_theme_v2"
+    private let themeKey = "venom_ios_theme_v3"
+    private let iconKey = "venom_ios_icon_v1"
+    private let glassKey = "venom_ios_glass_v1"
     private let eqKey = "venom_ios_eq_v1"
     private let crossfadeKey = "venom_ios_crossfade_v1"
 
@@ -268,6 +358,8 @@ final class LibraryStore: ObservableObject {
         session = loadJSON(VenomSession.self, key: sessionKey)
         searchHistory = UserDefaults.standard.stringArray(forKey: searchKey) ?? []
         if let t = UserDefaults.standard.string(forKey: themeKey), let parsed = VenomTheme(rawValue: t) { theme = parsed }
+        if let ic = UserDefaults.standard.string(forKey: iconKey), let parsed = VenomIconStyle(rawValue: ic) { iconStyle = parsed }
+        if UserDefaults.standard.object(forKey: glassKey) != nil { liquidGlass = UserDefaults.standard.bool(forKey: glassKey) }
         if let e = UserDefaults.standard.string(forKey: eqKey), let parsed = EQPreset(rawValue: e) {
             eqPreset = parsed
             eqBands = parsed.bands
