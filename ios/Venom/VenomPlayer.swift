@@ -156,6 +156,8 @@ struct NowPlayingView: View {
     @State private var dragTime: Double = 0
     @State private var deckDrag: CGFloat = 0
     @State private var infoDrag: CGFloat = 0
+    @State private var showTranslation = false
+    @State private var translatedLine = ""
 
     private let gutter: CGFloat = 26
 
@@ -231,7 +233,7 @@ struct NowPlayingView: View {
     }
 
     private func wideLayout(_ geo: GeometryProxy) -> some View {
-        let artSide = min(geo.size.width * 0.4, geo.size.height * 0.44)
+        let artSide = min(geo.size.width * 0.34, geo.size.height * 0.42)
         return HStack(spacing: 20) {
             VStack(spacing: 0) {
                 header(compact: false)
@@ -261,6 +263,7 @@ struct NowPlayingView: View {
                 .padding(.vertical, 18)
                 .padding(.trailing, 18)
         }
+        .frame(maxWidth: 1100, maxHeight: .infinity)
     }
 
     private var backdrop: some View {
@@ -401,18 +404,42 @@ struct NowPlayingView: View {
             HStack(spacing: 6) {
                 Image(systemName: "music.note")
                     .font(.system(size: 13, weight: .semibold))
-                Text(lyricPreviewText)
-                    .font(.system(size: 14, weight: .semibold))
-                    .lineLimit(1)
+                    .foregroundColor(.white.opacity(0.88))
+                ALyricSweepLine(
+                    text: lyricPreviewText,
+                    progress: lyricPreviewProgress,
+                    size: 14,
+                    weight: .semibold,
+                    dimAlpha: 0.55
+                )
+                .lineLimit(1)
                 Image(systemName: "chevron.right")
                     .font(.system(size: 11, weight: .semibold))
-                    .opacity(0.6)
+                    .foregroundColor(.white.opacity(0.5))
                 Spacer(minLength: 0)
             }
-            .foregroundColor(.white.opacity(0.88))
         }
+        .buttonStyle(.plain)
         .padding(.horizontal, gutter)
         .padding(.top, 14)
+    }
+
+    private var lyricPreviewProgress: CGFloat {
+        guard let idx = audio.activeLyricIndex() else { return 0 }
+        return lyricProgress(idx)
+    }
+
+    private func lyricProgress(_ idx: Int) -> CGFloat {
+        guard audio.syncedLyrics.indices.contains(idx) else { return 0 }
+        let line = audio.syncedLyrics[idx]
+        let next = idx + 1 < audio.syncedLyrics.count ? audio.syncedLyrics[idx + 1].time : line.time + 3.0
+        let span = max(next - line.time, 0.4)
+        return CGFloat(min(max((audio.currentTime - line.time) / span, 0), 1))
+    }
+
+    private var activeLyricText: String {
+        guard let idx = audio.activeLyricIndex(), audio.syncedLyrics.indices.contains(idx) else { return "" }
+        return audio.syncedLyrics[idx].text
     }
 
     private var lyricPreviewText: String {
@@ -459,77 +486,87 @@ struct NowPlayingView: View {
     }
 
     private var controlsRow: some View {
-        HStack {
-            Button { audio.shuffleEnabled.toggle() } label: {
-                Image(systemName: "shuffle")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundColor(audio.shuffleEnabled ? accent : .white.opacity(0.55))
-                    .frame(width: 40, height: 40)
+        HStack(spacing: 0) {
+            ATransportGlyph(system: "backward.fill") { audio.previousTrack() }
+            Spacer(minLength: 0)
+            APlayDisc(isPlaying: audio.isPlaying, isLoading: audio.isBuffering) {
+                audio.togglePlayPause()
             }
             Spacer(minLength: 0)
-            Button { audio.previousTrack() } label: {
-                Image(systemName: "backward.fill")
-                    .font(.system(size: 30))
-                    .foregroundColor(.white)
-                    .frame(width: 52, height: 52)
-            }
-            Spacer(minLength: 0)
-            Button { audio.togglePlayPause() } label: {
-                if audio.isBuffering {
-                    ProgressView()
-                        .tint(.white)
-                        .scaleEffect(1.3)
-                        .frame(width: 62, height: 62)
-                } else {
-                    Image(systemName: audio.isPlaying ? "pause.fill" : "play.fill")
-                        .font(.system(size: 44, weight: .bold))
-                        .foregroundColor(.white)
-                        .frame(width: 62, height: 62)
-                }
-            }
-            Spacer(minLength: 0)
-            Button { audio.nextTrack() } label: {
-                Image(systemName: "forward.fill")
-                    .font(.system(size: 30))
-                    .foregroundColor(.white)
-                    .frame(width: 52, height: 52)
-            }
-            Spacer(minLength: 0)
-            Button { audio.repeatMode = audio.repeatMode.next() } label: {
-                Image(systemName: audio.repeatMode == .one ? "repeat.1" : "repeat")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundColor(audio.repeatMode == .off ? .white.opacity(0.55) : accent)
-                    .frame(width: 40, height: 40)
-            }
+            ATransportGlyph(system: "forward.fill") { audio.nextTrack() }
         }
     }
 
     private var bottomBar: some View {
         HStack(spacing: 0) {
-            barButton(icon: "quote.bubble.fill", active: deck == .lyrics) { toggleDeck(.lyrics) }
-            Spacer(minLength: 0)
-            AirPlayRouteButton()
-                .frame(width: 38, height: 38)
-            Spacer(minLength: 0)
-            barButton(icon: "slider.vertical.3", active: library.eqPreset != .flat) { showEQ = true }
-            Spacer(minLength: 0)
-            barButton(icon: "square.and.arrow.up", active: false) { showLyricsShare = true }
-            Spacer(minLength: 0)
-            barButton(icon: "text.badge.plus", active: false) { showPlaylistPicker = true }
-            Spacer(minLength: 0)
-            barButton(icon: "list.bullet", active: deck == .queue) { toggleDeck(.queue) }
+            actionGlyph(icon: "quote.bubble.fill", active: deck == .lyrics) { toggleDeck(.lyrics) }
+            Spacer(minLength: 8)
+            HStack(spacing: 0) {
+                if deck == .queue {
+                    pillIconButton(icon: "shuffle", active: audio.shuffleEnabled) {
+                        audio.shuffleEnabled.toggle()
+                    }
+                    pillDivider
+                    pillIconButton(
+                        icon: audio.repeatMode == .one ? "repeat.1" : "repeat",
+                        active: audio.repeatMode != .off
+                    ) {
+                        audio.repeatMode = audio.repeatMode.next()
+                    }
+                } else {
+                    AirPlayRouteButton()
+                        .frame(width: 23, height: 23)
+                        .frame(width: 64, height: 44)
+                    pillDivider
+                    Button { showEQ = true } label: {
+                        Image(systemName: "slider.vertical.3")
+                            .font(.system(size: 21, weight: .semibold))
+                            .foregroundColor(library.eqPreset != .flat ? .white : .white.opacity(0.75))
+                            .frame(width: 64, height: 44)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .frame(height: 44)
+            .background(Color.white.opacity(0.12))
+            .clipShape(Capsule())
+            .overlay(Capsule().stroke(Color.white.opacity(0.10), lineWidth: 0.5))
+            Spacer(minLength: 8)
+            actionGlyph(icon: "list.bullet", active: deck == .queue) { toggleDeck(.queue) }
         }
     }
 
-    private func barButton(icon: String, active: Bool, action: @escaping () -> Void) -> some View {
+    private var pillDivider: some View {
+        Rectangle()
+            .fill(Color.white.opacity(0.20))
+            .frame(width: 1, height: 44)
+    }
+
+    private func pillIconButton(icon: String, active: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.system(size: 19, weight: .semibold))
-                .foregroundColor(active ? .white : .white.opacity(0.65))
-                .frame(width: 38, height: 38)
-                .background(active ? Color.white.opacity(0.16) : Color.clear)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .font(.system(size: 21, weight: .semibold))
+                .foregroundColor(active ? .white : .white.opacity(0.75))
+                .frame(width: 64, height: 44)
+                .background(active ? Color.white.opacity(0.14) : Color.clear)
         }
+        .buttonStyle(.plain)
+    }
+
+    private func actionGlyph(icon: String, active: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(active ? Color.white.opacity(0.62) : Color.clear)
+                    .frame(width: 35, height: 35)
+                Image(systemName: icon)
+                    .font(.system(size: 26, weight: .regular))
+                    .foregroundColor(active ? .black : .white.opacity(0.92))
+            }
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private var footerControls: some View {
@@ -663,7 +700,27 @@ struct NowPlayingView: View {
     }
 
     private var lyricsPane: some View {
-        Group {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Spacer(minLength: 0)
+                Button {
+                    showTranslation.toggle()
+                    if !showTranslation { translatedLine = "" }
+                } label: {
+                    Image(systemName: "character.bubble")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(showTranslation ? .black : .white.opacity(0.85))
+                        .frame(width: 34, height: 34)
+                        .background(
+                            Circle().fill(showTranslation ? Color.white : Color.white.opacity(0.14))
+                        )
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 18)
+            .padding(.bottom, 4)
+
+            Group {
             if audio.lyricsLoading {
                 VStack(spacing: 10) {
                     ProgressView().tint(.white)
@@ -680,18 +737,22 @@ struct NowPlayingView: View {
                             Spacer().frame(height: 22)
                             ForEach(Array(audio.syncedLyrics.enumerated()), id: \.element.id) { idx, line in
                                 let isActive = idx == activeIdx
-                                Text(line.text)
-                                    .font(.system(size: isActive ? 34 : 30, weight: .bold))
-                                    .foregroundColor(isActive ? .white : .white.opacity(0.45))
-                                    .lineSpacing(isActive ? 7 : 8)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .shadow(color: library.theme.color.opacity(isActive ? 0.62 : 0), radius: isActive ? 6 : 0)
-                                    .animation(.easeOut(duration: 0.22), value: activeIdx)
-                                    .padding(.vertical, 7)
-                                    .contentShape(Rectangle())
-                                    .id(idx)
-                                    .onTapGesture { audio.seek(to: line.time) }
+                                ALyricSweepLine(
+                                    text: line.text,
+                                    progress: isActive ? lyricProgress(idx) : 0,
+                                    size: isActive ? 34 : 30,
+                                    weight: .bold,
+                                    dimAlpha: isActive ? 1 : 0.45,
+                                    spacing: isActive ? 7 : 8,
+                                    glow: isActive ? library.theme.color : nil
+                                )
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .animation(.easeOut(duration: 0.22), value: activeIdx)
+                                .padding(.vertical, 7)
+                                .contentShape(Rectangle())
+                                .id(idx)
+                                .onTapGesture { audio.seek(to: line.time) }
                             }
                             Spacer().frame(height: 48)
                         }
@@ -726,13 +787,155 @@ struct NowPlayingView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+            if showTranslation, !translatedLine.isEmpty {
+                Text(translatedLine)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundColor(.white.opacity(0.72))
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 10)
+                    .background(Color.black.opacity(0.32))
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .padding(.horizontal, 18)
+                    .padding(.bottom, 8)
+            }
+        }
         .padding(.vertical, 8)
+        .task(id: "\(activeLyricText)|\(showTranslation)") {
+            guard showTranslation, !activeLyricText.isEmpty else { return }
+            let target = Locale.current.language.languageCode?.identifier ?? "en"
+            translatedLine = await ALyricsTranslation.translate(activeLyricText, to: target) ?? ""
+        }
     }
 
     private func formatTime(_ sec: Double) -> String {
         guard sec.isFinite && sec >= 0 else { return "0:00" }
         let total = Int(sec)
         return String(format: "%d:%02d", total / 60, total % 60)
+    }
+}
+
+struct ALyricSweepLine: View {
+    let text: String
+    let progress: CGFloat
+    var size: CGFloat = 30
+    var weight: Font.Weight = .bold
+    var dimAlpha: CGFloat = 0.45
+    var spacing: CGFloat = 8
+    var glow: Color? = nil
+
+    private var clipped: CGFloat { min(max(progress, 0), 1) }
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            Text(text)
+                .font(.system(size: size, weight: weight))
+                .lineSpacing(spacing)
+                .foregroundColor(.white.opacity(dimAlpha))
+            Text(text)
+                .font(.system(size: size, weight: weight))
+                .lineSpacing(spacing)
+                .foregroundColor(.white)
+                .shadow(color: (glow ?? .clear).opacity(glow == nil ? 0 : 0.62), radius: glow == nil ? 0 : 6)
+                .mask(
+                    GeometryReader { geo in
+                        LinearGradient(
+                            stops: [
+                                .init(color: .black, location: 0),
+                                .init(color: .black, location: max(0, clipped - 0.04)),
+                                .init(color: .clear, location: max(0.001, clipped))
+                            ],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                        .frame(width: geo.size.width, height: geo.size.height)
+                    }
+                )
+        }
+    }
+}
+
+enum ALyricsTranslation {
+    static func translate(_ text: String, to target: String) async -> String? {
+        var comps = URLComponents(string: "https://translate.googleapis.com/translate_a/single")
+        comps?.queryItems = [
+            URLQueryItem(name: "client", value: "gtx"),
+            URLQueryItem(name: "sl", value: "auto"),
+            URLQueryItem(name: "tl", value: target),
+            URLQueryItem(name: "dt", value: "t"),
+            URLQueryItem(name: "q", value: text),
+        ]
+        guard let url = comps?.url else { return nil }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 8
+        guard let (data, resp) = try? await URLSession.shared.data(for: req),
+              (resp as? HTTPURLResponse)?.statusCode == 200,
+              let root = try? JSONSerialization.jsonObject(with: data) as? [Any],
+              let segments = root.first as? [Any] else { return nil }
+        var out = ""
+        for segment in segments {
+            if let pair = segment as? [Any], let part = pair.first as? String { out += part }
+        }
+        let clean = out.trimmingCharacters(in: .whitespacesAndNewlines)
+        return clean.isEmpty ? nil : clean
+    }
+}
+
+struct ATransportGlyph: View {
+    let system: String
+    var size: CGFloat = 53
+    var enabled: Bool = true
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: system)
+                .font(.system(size: size * 0.58, weight: .bold))
+                .scaleEffect(x: 1, y: 0.85)
+                .foregroundColor(.white.opacity(enabled ? 1 : 0.3))
+                .frame(width: size, height: size)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+    }
+}
+
+struct APlayDisc: View {
+    let isPlaying: Bool
+    let isLoading: Bool
+    var discSize: CGFloat = 76
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                Circle().fill(Color.white)
+                if isLoading {
+                    ProgressView()
+                        .tint(.black)
+                        .scaleEffect(1.1)
+                } else {
+                    Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                        .font(.system(size: discSize * 0.42, weight: .bold))
+                        .foregroundColor(.black)
+                        .offset(x: isPlaying ? 0 : discSize * 0.03)
+                }
+            }
+            .frame(width: discSize, height: discSize)
+            .shadow(color: .black.opacity(0.4), radius: 18, y: 8)
+        }
+        .buttonStyle(ADiscPressStyle())
+        .disabled(isLoading)
+    }
+}
+
+struct ADiscPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.9 : 1)
+            .animation(.spring(response: 0.28, dampingFraction: 0.55), value: configuration.isPressed)
     }
 }
 
@@ -1072,6 +1275,7 @@ struct AppearanceSheet: View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 18) {
+                    APageHeader(title: "Appearance", subtitle: "Themes, glass and app icon")
                     VenomPassCardView(
                         name: library.displayName.isEmpty ? (library.session?.displayName ?? "Listener") : library.displayName,
                         theme: library.theme,
@@ -1139,13 +1343,7 @@ struct AppearanceSheet: View {
                 .padding(18)
             }
             .background(Color.black.ignoresSafeArea())
-            .navigationTitle("Appearance")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }.foregroundColor(library.theme.color)
-                }
-            }
+            .navigationBarHidden(true)
         }
     }
 }

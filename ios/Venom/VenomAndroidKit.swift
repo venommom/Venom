@@ -319,6 +319,38 @@ struct ALibraryLinks: View {
     }
 }
 
+struct APageHeader: View {
+    let title: String
+    var subtitle: String? = nil
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Button { dismiss() } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundColor(.white)
+                    .frame(width: 38, height: 38)
+                    .background(VenomPalette.surfaceVariant)
+                    .clipShape(Circle())
+            }
+            .buttonStyle(.plain)
+            Text(title)
+                .font(AType.displayLarge)
+                .tracking(-0.5)
+                .foregroundColor(.white)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let subtitle, !subtitle.isEmpty {
+                Text(subtitle)
+                    .font(AType.bodyMedium)
+                    .foregroundColor(VenomPalette.onSurfaceVariant)
+            }
+        }
+        .padding(.horizontal, AMetric.gutter)
+        .padding(.top, 8)
+    }
+}
+
 struct AMessageState: View {
     let message: String
     var actionLabel: String? = nil

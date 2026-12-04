@@ -16,6 +16,7 @@ struct AccountSheet: View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 18) {
+                    APageHeader(title: "Account", subtitle: "Sign in, sync and integrations")
                     if let sess = library.session {
                         VStack(spacing: 12) {
                             Circle()
@@ -120,13 +121,7 @@ struct AccountSheet: View {
                 .padding(18)
             }
             .background(Color.black.ignoresSafeArea())
-            .navigationTitle("Venom Account")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }.foregroundColor(library.theme.color)
-                }
-            }
+            .navigationBarHidden(true)
         }
     }
 
@@ -583,6 +578,7 @@ struct BackupSheet: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 16) {
+                APageHeader(title: "Backup", subtitle: "Google Drive, Files and iCloud")
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Backup & Restore")
                         .font(.system(size: 18, weight: .bold))
@@ -623,13 +619,7 @@ struct BackupSheet: View {
             }
             .padding(18)
             .background(Color.black.ignoresSafeArea())
-            .navigationTitle("Backup & Restore")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }.foregroundColor(library.theme.color)
-                }
-            }
+            .navigationBarHidden(true)
             .onAppear { backupURL = library.exportBackupFile() }
             .fileImporter(isPresented: $showImporter, allowedContentTypes: [.json]) { res in
                 if case .success(let url) = res {
@@ -738,6 +728,7 @@ struct EqualizerSheet: View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 18) {
+                    APageHeader(title: "Equalizer", subtitle: "Presets, crossfade and sleep timer")
                     VStack(alignment: .leading, spacing: 12) {
                         Text("EQ PRESETS")
                             .font(.system(size: 11, weight: .bold))
@@ -823,13 +814,7 @@ struct EqualizerSheet: View {
                 .padding(18)
             }
             .background(Color.black.ignoresSafeArea())
-            .navigationTitle("Audio & Equalizer")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }.foregroundColor(library.theme.color)
-                }
-            }
+            .navigationBarHidden(true)
         }
     }
 }
