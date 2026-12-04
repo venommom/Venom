@@ -200,22 +200,6 @@ struct HomeTabView: View {
     @State private var loading = true
     @State private var errorMsg: String?
 
-    private struct TopPickMoodItem: Identifiable {
-        let id: String
-        let title: String
-        let query: String
-        let c1: Color
-        let c2: Color
-    }
-
-    private let topPickMoods: [TopPickMoodItem] = [
-        TopPickMoodItem(id: "relax", title: "Relax", query: "relax chill ambient acoustic", c1: Color(red: 0.14, green: 0.64, blue: 0.94), c2: Color(red: 0.08, green: 0.42, blue: 0.72)),
-        TopPickMoodItem(id: "energy", title: "Energy", query: "high energy workout pop dance", c1: Color(red: 0.16, green: 0.72, blue: 0.38), c2: Color(red: 0.08, green: 0.42, blue: 0.22)),
-        TopPickMoodItem(id: "focus", title: "Focus", query: "deep focus instrumental lofi", c1: Color(red: 0.44, green: 0.34, blue: 0.88), c2: Color(red: 0.20, green: 0.14, blue: 0.48)),
-        TopPickMoodItem(id: "party", title: "Party", query: "party club dance hits", c1: Color(red: 0.92, green: 0.24, blue: 0.44), c2: Color(red: 0.50, green: 0.10, blue: 0.24)),
-        TopPickMoodItem(id: "late", title: "Late Night", query: "late night r&b chill vibes", c1: Color(red: 0.86, green: 0.46, blue: 0.16), c2: Color(red: 0.44, green: 0.18, blue: 0.06)),
-    ]
-
     private let greetingsMorning = ["Good morning", "Rise and shine", "Coffee first", "Up and at ’em", "Fresh start"]
     private let greetingsAfternoon = ["Good afternoon", "Post-lunch vibes", "Halfway there", "Still going strong", "Hey there"]
     private let greetingsEvening = ["Good evening", "Golden hour", "Kick back", "Wind-down time", "Lights low"]
@@ -332,7 +316,9 @@ struct HomeTabView: View {
                     signInBanner
                 }
 
-                topPicksCarousel
+                if !topPickItems.isEmpty {
+                    topPicksCarousel
+                }
 
                 if !library.history.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
@@ -451,60 +437,62 @@ struct HomeTabView: View {
         .padding(.horizontal, 18)
     }
 
+    private var topPickItems: [VenomTrack] {
+        var out: [VenomTrack] = []
+        var seen = Set<String>()
+        for section in sections.prefix(5) {
+            for item in section.items where item.isSong {
+                if seen.insert(item.id).inserted { out.append(item) }
+            }
+        }
+        return Array(out.prefix(10))
+    }
+
     private var topPicksCarousel: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Top Picks for You")
-                .font(.system(size: 21, weight: .bold))
-                .tracking(-0.2)
-                .foregroundColor(.white)
-                .padding(.horizontal, 18)
+            HStack(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Top Picks for You")
+                        .font(.system(size: 21, weight: .bold))
+                        .tracking(-0.2)
+                        .foregroundColor(.white)
+                    Text("FROM YOUR VENOM CHARTS")
+                        .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                        .tracking(1.2)
+                        .foregroundColor(VenomPalette.onSurfaceVariant)
+                }
+                Spacer()
+                Text(String(format: "%02d", topPickItems.count))
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .foregroundColor(VenomPalette.onSurfaceVariant)
+            }
+            .padding(.horizontal, 18)
 
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 14) {
-                    ForEach(topPickMoods) { mood in
+                    ForEach(topPickItems) { item in
                         Button {
-                            Task {
-                                let tracks = (try? await VenomAPI.shared.search(query: mood.query, type: "songs", limit: 20)) ?? []
-                                if let first = tracks.first {
-                                    audio.play(track: first, inQueue: tracks)
-                                }
-                            }
+                            audio.play(track: item, inQueue: topPickItems)
                         } label: {
                             VStack(alignment: .leading, spacing: 8) {
-                                ZStack {
-                                    LinearGradient(colors: [mood.c1, mood.c2], startPoint: .topLeading, endPoint: .bottomTrailing)
-                                    VStack(spacing: 8) {
-                                        Capsule().stroke(Color.white.opacity(0.65), lineWidth: 1.4).frame(width: 72, height: 26)
-                                        Capsule().stroke(Color.white.opacity(0.75), lineWidth: 1.5).frame(width: 112, height: 34)
-                                        Capsule().stroke(Color.white.opacity(0.85), lineWidth: 1.6).frame(width: 148, height: 42)
-                                    }
-                                    VStack {
-                                        HStack {
-                                            Spacer()
-                                            Image(systemName: "waveform")
-                                                .font(.system(size: 13, weight: .bold))
-                                                .foregroundColor(.white.opacity(0.85))
-                                        }
-                                        Spacer()
-                                    }
-                                    .padding(12)
-                                }
-                                .frame(width: 216, height: 216)
-                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                        .stroke(Color.white.opacity(0.08), lineWidth: 0.6)
-                                )
-
-                                Text("Mood for You")
-                                    .font(.system(size: 12.5, weight: .medium))
-                                    .foregroundColor(VenomPalette.onSurfaceVariant)
-                                Text(mood.title)
-                                    .font(.system(size: 15, weight: .bold))
+                                ArtworkImage(url: item.coverURL, cornerRadius: 16)
+                                    .frame(width: 158, height: 158)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                            .stroke(Color.white.opacity(0.08), lineWidth: 0.6)
+                                    )
+                                Text(item.title)
+                                    .font(.system(size: 14.5, weight: .semibold))
                                     .foregroundColor(.white)
+                                    .lineLimit(1)
+                                Text(item.displayArtist)
+                                    .font(.system(size: 12.5))
+                                    .foregroundColor(VenomPalette.onSurfaceVariant)
+                                    .lineLimit(1)
                             }
-                            .frame(width: 216, alignment: .leading)
+                            .frame(width: 158, alignment: .leading)
                         }
+                        .buttonStyle(PressScaleButtonStyle())
                     }
                 }
                 .padding(.horizontal, 18)
@@ -613,51 +601,81 @@ struct ExploreTabView: View {
     let onOpenSettings: () -> Void
     let onOpenReplay: () -> Void
 
-    private struct MoodCard: Identifiable {
+    private struct ExploreCard: Identifiable {
         let id: String
-        let num: String
+        let title: String
+        let query: String
+        let thumb: URL?
+        let color: Color
+    }
+
+    private struct FallbackMood {
+        let id: String
         let title: String
         let query: String
         let c1: Color
-        let c2: Color
     }
 
-    private let moods: [MoodCard] = [
-        MoodCard(id: "commute", num: "01", title: "Commute", query: "commute hits", c1: Color(red: 0.78, green: 0.56, blue: 0.04), c2: Color(red: 0.22, green: 0.16, blue: 0.02)),
-        MoodCard(id: "energize", num: "02", title: "Energize", query: "energize workout hits", c1: Color(red: 0.68, green: 0.64, blue: 0.36), c2: Color(red: 0.18, green: 0.17, blue: 0.09)),
-        MoodCard(id: "feelgood", num: "03", title: "Feel good", query: "feel good indie pop", c1: Color(red: 0.38, green: 0.76, blue: 0.44), c2: Color(red: 0.10, green: 0.24, blue: 0.14)),
-        MoodCard(id: "focus", num: "04", title: "Focus", query: "deep focus instrumental", c1: Color(red: 0.55, green: 0.56, blue: 0.58), c2: Color(red: 0.15, green: 0.16, blue: 0.18)),
-        MoodCard(id: "gaming", num: "05", title: "Gaming", query: "gaming electronic bass", c1: Color(red: 0.26, green: 0.26, blue: 0.28), c2: Color(red: 0.08, green: 0.08, blue: 0.10)),
-        MoodCard(id: "party", num: "06", title: "Party", query: "party club dance hits", c1: Color(red: 0.56, green: 0.34, blue: 0.78), c2: Color(red: 0.16, green: 0.09, blue: 0.28)),
-        MoodCard(id: "romance", num: "07", title: "Romance", query: "romantic r&b ballads", c1: Color(red: 0.76, green: 0.08, blue: 0.12), c2: Color(red: 0.24, green: 0.03, blue: 0.05)),
-        MoodCard(id: "sad", num: "08", title: "Sad", query: "sad emotional songs", c1: Color(red: 0.44, green: 0.44, blue: 0.46), c2: Color(red: 0.12, green: 0.12, blue: 0.14)),
-        MoodCard(id: "sleep", num: "09", title: "Sleep", query: "ambient sleep piano", c1: Color(red: 0.40, green: 0.18, blue: 0.68), c2: Color(red: 0.12, green: 0.05, blue: 0.22)),
-        MoodCard(id: "workout", num: "10", title: "Workout", query: "gym workout hip hop", c1: Color(red: 0.78, green: 0.42, blue: 0.16), c2: Color(red: 0.24, green: 0.12, blue: 0.04)),
+    private let fallbackMoods: [FallbackMood] = [
+        FallbackMood(id: "commute", title: "Commute", query: "commute hits", c1: Color(red: 0.78, green: 0.56, blue: 0.04)),
+        FallbackMood(id: "energize", title: "Energize", query: "energize workout hits", c1: Color(red: 0.68, green: 0.64, blue: 0.36)),
+        FallbackMood(id: "feelgood", title: "Feel good", query: "feel good indie pop", c1: Color(red: 0.38, green: 0.76, blue: 0.44)),
+        FallbackMood(id: "focus", title: "Focus", query: "deep focus instrumental", c1: Color(red: 0.55, green: 0.56, blue: 0.58)),
+        FallbackMood(id: "party", title: "Party", query: "party club dance hits", c1: Color(red: 0.56, green: 0.34, blue: 0.78)),
+        FallbackMood(id: "romance", title: "Romance", query: "romantic r&b ballads", c1: Color(red: 0.76, green: 0.08, blue: 0.12)),
+        FallbackMood(id: "sleep", title: "Sleep", query: "ambient sleep piano", c1: Color(red: 0.40, green: 0.18, blue: 0.68)),
+        FallbackMood(id: "workout", title: "Workout", query: "gym workout hip hop", c1: Color(red: 0.78, green: 0.42, blue: 0.16)),
     ]
 
-    private let genres: [MoodCard] = [
-        MoodCard(id: "african", num: "11", title: "African", query: "afrobeats top hits", c1: Color(red: 0.06, green: 0.56, blue: 0.12), c2: Color(red: 0.02, green: 0.18, blue: 0.04)),
-        MoodCard(id: "arabic", num: "12", title: "Arabic", query: "arabic pop hits", c1: Color(red: 0.80, green: 0.30, blue: 0.05), c2: Color(red: 0.25, green: 0.08, blue: 0.02)),
-        MoodCard(id: "hiphop", num: "13", title: "Hip-Hop", query: "hip hop rap hits", c1: Color(red: 0.52, green: 0.20, blue: 0.72), c2: Color(red: 0.16, green: 0.06, blue: 0.24)),
-        MoodCard(id: "blues", num: "14", title: "Blues", query: "classic blues guitar", c1: Color(red: 0.14, green: 0.42, blue: 0.82), c2: Color(red: 0.05, green: 0.12, blue: 0.28)),
-        MoodCard(id: "pop", num: "15", title: "Pop", query: "global pop hits 2026", c1: Color(red: 0.82, green: 0.20, blue: 0.46), c2: Color(red: 0.26, green: 0.06, blue: 0.16)),
-        MoodCard(id: "electronic", num: "16", title: "Electronic", query: "electronic techno house", c1: Color(red: 0.12, green: 0.66, blue: 0.68), c2: Color(red: 0.04, green: 0.20, blue: 0.22)),
-        MoodCard(id: "rock", num: "17", title: "Rock", query: "classic rock anthems", c1: Color(red: 0.62, green: 0.24, blue: 0.18), c2: Color(red: 0.20, green: 0.07, blue: 0.05)),
-        MoodCard(id: "jazz", num: "18", title: "Jazz", query: "smooth jazz standards", c1: Color(red: 0.46, green: 0.34, blue: 0.20), c2: Color(red: 0.15, green: 0.10, blue: 0.05)),
-        MoodCard(id: "classical", num: "19", title: "Classical", query: "classical piano masterpieces", c1: Color(red: 0.54, green: 0.50, blue: 0.42), c2: Color(red: 0.17, green: 0.15, blue: 0.12)),
-        MoodCard(id: "latin", num: "20", title: "Latin", query: "latin reggaeton hits", c1: Color(red: 0.84, green: 0.42, blue: 0.10), c2: Color(red: 0.28, green: 0.12, blue: 0.02)),
+    private let fallbackGenres: [FallbackMood] = [
+        FallbackMood(id: "hiphop", title: "Hip-Hop", query: "hip hop rap hits", c1: Color(red: 0.52, green: 0.20, blue: 0.72)),
+        FallbackMood(id: "pop", title: "Pop", query: "global pop hits 2026", c1: Color(red: 0.82, green: 0.20, blue: 0.46)),
+        FallbackMood(id: "electronic", title: "Electronic", query: "electronic techno house", c1: Color(red: 0.12, green: 0.66, blue: 0.68)),
+        FallbackMood(id: "rock", title: "Rock", query: "classic rock anthems", c1: Color(red: 0.62, green: 0.24, blue: 0.18)),
+        FallbackMood(id: "jazz", title: "Jazz", query: "smooth jazz standards", c1: Color(red: 0.46, green: 0.34, blue: 0.20)),
+        FallbackMood(id: "classical", title: "Classical", query: "classical piano masterpieces", c1: Color(red: 0.54, green: 0.50, blue: 0.42)),
+        FallbackMood(id: "latin", title: "Latin", query: "latin reggaeton hits", c1: Color(red: 0.84, green: 0.42, blue: 0.10)),
     ]
 
+    @State private var apiSections: [MoodSection] = []
     @State private var activeTitle: String?
     @State private var tracks: [VenomTrack] = []
     @State private var loading = false
 
+    private var sections: [(title: String, items: [ExploreCard])] {
+        if !apiSections.isEmpty {
+            return apiSections.compactMap { section in
+                let items = section.items.map { item in
+                    ExploreCard(
+                        id: item.id,
+                        title: item.title,
+                        query: item.title,
+                        thumb: item.thumbnailURL,
+                        color: color(hex: item.stripeColor) ?? fallbackColor(item.title)
+                    )
+                }
+                return items.isEmpty ? nil : (section.title, items)
+            }
+        }
+        let moods = fallbackMoods.map { ExploreCard(id: $0.id, title: $0.title, query: $0.query, thumb: nil, color: $0.c1) }
+        let genres = fallbackGenres.map { ExploreCard(id: $0.id, title: $0.title, query: $0.query, thumb: nil, color: $0.c1) }
+        return [("Moods & moments", moods), ("Genres", genres)]
+    }
+
+    private var totalCount: Int {
+        sections.reduce(0) { $0 + $1.items.count }
+    }
+
+    private var featured: ExploreCard? {
+        sections.first?.items.first
+    }
+
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("BROWSE · \(moods.count + genres.count) MOODS & GENRES")
+                        Text("BROWSE · \(totalCount) MOODS & GENRES")
                             .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                             .tracking(1.6)
                             .foregroundColor(.white.opacity(0.55))
@@ -704,68 +722,144 @@ struct ExploreTabView: View {
                             .padding(.horizontal, 14)
                         }
                     }
-                } else {
-                    Button { openMood(title: "Chill", query: "chill coffee shop lofi") } label: {
-                        ZStack(alignment: .bottomLeading) {
-                            LinearGradient(colors: [Color(red: 0.48, green: 0.58, blue: 0.78), Color(red: 0.24, green: 0.28, blue: 0.38)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                            VStack(alignment: .leading) {
-                                Text("FEATURED")
-                                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                    .tracking(1.5)
-                                    .foregroundColor(.white.opacity(0.8))
-                                Spacer()
-                                Text("Chill")
-                                    .font(.system(size: 30, weight: .bold))
-                                    .foregroundColor(.white)
-                            }
-                            .padding(18)
-                        }
-                        .frame(height: 156)
-                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                        .padding(.horizontal, 18)
+                } else if !sections.isEmpty {
+                    if let featured {
+                        moodTile(featured, label: "FEATURED", titleSize: 28)
+                            .aspectRatio(2.1, contentMode: .fit)
+                            .padding(.horizontal, 18)
+                            .onTapGesture { openMood(title: featured.title, query: featured.query) }
                     }
 
-                    moodSection(title: "Moods & moments", count: "\(moods.count)", items: moods)
-                    moodSection(title: "Genres", count: "\(genres.count)", items: genres)
+                    ForEach(Array(sections.enumerated()), id: \.offset) { index, section in
+                        let items = index == 0 ? Array(section.items.dropFirst()) : section.items
+                        if !items.isEmpty {
+                            HStack(alignment: .bottom) {
+                                Text(section.title)
+                                    .font(.system(size: 20, weight: .bold))
+                                    .foregroundColor(.white)
+                                Spacer()
+                                Text(String(format: "%02d", items.count))
+                                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                                    .tracking(1.2)
+                                    .foregroundColor(VenomPalette.onSurfaceVariant)
+                            }
+                            .padding(.horizontal, 18)
+                            .padding(.top, 6)
+
+                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                                ForEach(items) { card in
+                                    moodTile(card, label: nil, titleSize: 16)
+                                        .aspectRatio(1.72, contentMode: .fit)
+                                        .onTapGesture { openMood(title: card.title, query: card.query) }
+                                }
+                            }
+                            .padding(.horizontal, 18)
+                        }
+                    }
+                }
+
+                if apiSections.isEmpty && !loading {
+                    Button {
+                        Task { await loadMoods() }
+                    } label: {
+                        Label("Reload moods", systemImage: "arrow.clockwise")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundColor(VenomPalette.onSurfaceVariant)
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.top, 4)
                 }
             }
             .padding(.bottom, audio.currentTrack == nil ? 96 : 168)
         }
+        .refreshable { await loadMoods() }
+        .task { if apiSections.isEmpty { await loadMoods() } }
     }
 
-    private func moodSection(title: String, count: String, items: [MoodCard]) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(title).font(.system(size: 20, weight: .bold)).foregroundColor(.white)
-                Spacer()
-                Text(count).font(.system(size: 12, weight: .semibold, design: .monospaced)).foregroundColor(VenomPalette.onSurfaceVariant)
-            }
-            .padding(.horizontal, 18)
+    private func moodTile(_ card: ExploreCard, label: String?, titleSize: CGFloat) -> some View {
+        ZStack(alignment: .bottomLeading) {
+            LinearGradient(
+                colors: [card.color.opacity(0.95), card.color.opacity(0.35), Color.black.opacity(0.9)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
 
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                ForEach(items) { m in
-                    Button { openMood(title: m.title, query: m.query) } label: {
-                        ZStack(alignment: .bottomLeading) {
-                            LinearGradient(colors: [m.c1, m.c2], startPoint: .topLeading, endPoint: .bottomTrailing)
-                            VStack(alignment: .leading) {
-                                Text(m.num)
-                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                    .foregroundColor(.white.opacity(0.65))
-                                Spacer()
-                                Text(m.title)
-                                    .font(.system(size: 16, weight: .bold))
-                                    .foregroundColor(.white)
-                                    .lineLimit(1)
-                            }
-                            .padding(13)
+            if let url = card.thumb {
+                GeometryReader { geo in
+                    AsyncImage(url: url) { phase in
+                        if let image = phase.image {
+                            image.resizable()
+                                .scaledToFill()
+                                .frame(width: geo.size.width, height: geo.size.height)
+                                .clipped()
+                                .saturation(0)
+                                .colorMultiply(card.color)
+                                .opacity(0.55)
                         }
-                        .frame(height: 98)
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
                 }
+                .allowsHitTesting(false)
             }
-            .padding(.horizontal, 18)
+
+            LinearGradient(
+                colors: [Color.clear, Color.black.opacity(0.55)],
+                startPoint: .center,
+                endPoint: .bottom
+            )
+
+            if let label {
+                Text(label)
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .tracking(1.5)
+                    .foregroundColor(.white.opacity(0.78))
+                    .padding(.horizontal, 14)
+                    .padding(.top, 12)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+
+            Text(card.title)
+                .font(.system(size: titleSize, weight: .bold))
+                .foregroundColor(.white)
+                .lineLimit(2)
+                .shadow(color: .black.opacity(0.35), radius: 6, y: 1)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
         }
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    private func fallbackColor(_ title: String) -> Color {
+        let palette: [Color] = [
+            Color(red: 0.80, green: 0.42, blue: 0.33),
+            Color(red: 0.75, green: 0.48, blue: 0.57),
+            Color(red: 0.61, green: 0.54, blue: 0.75),
+            Color(red: 0.50, green: 0.56, blue: 0.78),
+            Color(red: 0.82, green: 0.63, blue: 0.38),
+            Color(red: 0.42, green: 0.53, blue: 0.69),
+            Color(red: 0.48, green: 0.68, blue: 0.82),
+            Color(red: 0.53, green: 0.72, blue: 0.56)
+        ]
+        let sum = title.unicodeScalars.reduce(0) { $0 + Int($1.value) }
+        return palette[sum % palette.count]
+    }
+
+    private func color(hex: String?) -> Color? {
+        guard var value = hex?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
+        if value.hasPrefix("#") { value.removeFirst() }
+        guard value.count == 6, let number = UInt32(value, radix: 16) else { return nil }
+        return Color(
+            red: Double((number >> 16) & 0xFF) / 255.0,
+            green: Double((number >> 8) & 0xFF) / 255.0,
+            blue: Double(number & 0xFF) / 255.0
+        )
+    }
+
+    private func loadMoods() async {
+        loading = true
+        let fetched = (try? await VenomAPI.shared.fetchMoods()) ?? []
+        if !fetched.isEmpty { apiSections = fetched }
+        loading = false
     }
 
     private func openMood(title: String, query: String) {
@@ -777,7 +871,6 @@ struct ExploreTabView: View {
         }
     }
 }
-
 struct RadioTabView: View {
     @EnvironmentObject var audio: AudioEngine
     @EnvironmentObject var library: LibraryStore

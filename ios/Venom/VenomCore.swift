@@ -235,6 +235,27 @@ struct HomeSection: Identifiable, Codable {
 
 struct HomeResponse: Codable { let sections: [HomeSection] }
 
+struct MoodCategory: Identifiable, Codable, Hashable {
+    var id: String { params + title }
+    let title: String
+    let params: String
+    let thumbnailUrl: String?
+    let stripeColor: String?
+
+    var thumbnailURL: URL? {
+        guard let thumbnailUrl, let url = URL(string: thumbnailUrl) else { return nil }
+        return url
+    }
+}
+
+struct MoodSection: Identifiable, Codable {
+    var id: String { title }
+    let title: String
+    let items: [MoodCategory]
+}
+
+struct MoodResponse: Codable { let sections: [MoodSection] }
+
 struct MixSection: Identifiable, Codable {
     var id: String { title }
     let title: String
@@ -702,6 +723,12 @@ final class VenomAPI {
         guard let req = signedRequest(method: "GET", pathWithQuery: "/api/music/mixes") else { return [] }
         let (data, _) = try await session.data(for: req)
         return try JSONDecoder().decode(MixResponse.self, from: data).sections
+    }
+
+    func fetchMoods() async throws -> [MoodSection] {
+        guard let req = signedRequest(method: "GET", pathWithQuery: "/api/music/moods") else { return [] }
+        let (data, _) = try await session.data(for: req)
+        return try JSONDecoder().decode(MoodResponse.self, from: data).sections
     }
 
     func fetchHome() async throws -> [HomeSection] {
