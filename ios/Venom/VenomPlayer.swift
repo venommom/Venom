@@ -174,18 +174,11 @@ struct NowPlayingView: View {
                                 .lineLimit(1)
                             Text(audio.currentTrack?.displayArtist ?? "")
                                 .font(.system(size: 13.5))
-                                .foregroundColor(.white.opacity(0.65))
+                                .foregroundColor(.white.opacity(0.68))
                                 .lineLimit(1)
                         }
                         Spacer()
-                        Button { dismiss() } label: {
-                            Image(systemName: "chevron.down")
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundColor(.white.opacity(0.8))
-                                .frame(width: 32, height: 32)
-                                .background(Color.white.opacity(0.1))
-                                .clipShape(Circle())
-                        }
+                        playerMoreMenu
                     }
                     .padding(.horizontal, 24)
                     .padding(.top, 14)
@@ -193,15 +186,27 @@ struct NowPlayingView: View {
                     lyricsPane
                         .transition(.opacity)
                 } else {
-                    Spacer(minLength: 18)
-                    ArtworkImage(url: audio.currentTrack?.coverURL, cornerRadius: 16)
-                        .aspectRatio(1, contentMode: .fit)
-                        .frame(maxWidth: 340)
-                        .shadow(color: .black.opacity(0.6), radius: 30, y: 16)
-                        .scaleEffect(audio.isPlaying ? 1.0 : 0.88)
-                        .animation(.spring(response: 0.38, dampingFraction: 0.78), value: audio.isPlaying)
-                        .padding(.horizontal, 28)
-                    Spacer(minLength: 18)
+                    ZStack(alignment: .top) {
+                        ArtworkImage(url: audio.currentTrack?.coverURL, cornerRadius: 0)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 360)
+                            .mask(
+                                LinearGradient(
+                                    colors: [.black, .black, .black.opacity(0.6), .clear],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+
+                        Text("Playing from Venom")
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundColor(.white.opacity(0.88))
+                            .padding(.top, 10)
+                            .shadow(color: .black.opacity(0.6), radius: 6, y: 1)
+                    }
+                    .ignoresSafeArea(edges: .top)
+
+                    Spacer(minLength: 10)
 
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 3) {
@@ -211,45 +216,31 @@ struct NowPlayingView: View {
                                 .lineLimit(1)
                             Text(audio.currentTrack?.displayArtist ?? "Venom")
                                 .font(.system(size: 16, weight: .regular))
-                                .foregroundColor(.white.opacity(0.65))
+                                .foregroundColor(.white.opacity(0.68))
                                 .lineLimit(1)
                         }
                         Spacer()
-                        if let track = audio.currentTrack {
-                            let liked = library.isLiked(track)
-                            let downloaded = library.isDownloaded(track)
-                            let downloading = library.downloadingIds.contains(track.playableId ?? "")
-                            HStack(spacing: 8) {
-                                if !track.isLocal {
-                                    Button {
-                                        if downloaded { library.removeDownload(track) } else { library.downloadTrack(track) }
-                                    } label: {
-                                        if downloading {
-                                            ProgressView().tint(.white).frame(width: 34, height: 34)
-                                        } else {
-                                            Image(systemName: downloaded ? "arrow.down.circle.fill" : "arrow.down.circle")
-                                                .font(.system(size: 18, weight: .semibold))
-                                                .foregroundColor(downloaded ? accent : .white.opacity(0.8))
-                                                .frame(width: 34, height: 34)
-                                                .background(Color.white.opacity(0.1))
-                                                .clipShape(Circle())
-                                        }
-                                    }
-                                }
-                                Button {
-                                    library.toggleLike(track)
-                                } label: {
-                                    Image(systemName: liked ? "star.fill" : "star")
-                                        .font(.system(size: 18, weight: .semibold))
-                                        .foregroundColor(liked ? accent : .white.opacity(0.8))
-                                        .frame(width: 34, height: 34)
-                                        .background(Color.white.opacity(0.1))
-                                        .clipShape(Circle())
-                                }
-                            }
-                        }
+                        playerMoreMenu
                     }
                     .padding(.horizontal, 26)
+
+                    Button {
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { showLyrics = true }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "music.note")
+                                .font(.system(size: 13, weight: .semibold))
+                            Text("Lyrics")
+                                .font(.system(size: 14, weight: .semibold))
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 11, weight: .semibold))
+                                .opacity(0.6)
+                            Spacer()
+                        }
+                        .foregroundColor(.white.opacity(0.88))
+                        .padding(.horizontal, 26)
+                        .padding(.top, 14)
+                    }
                 }
 
                 progressSection
@@ -291,6 +282,38 @@ struct NowPlayingView: View {
                     .environmentObject(library)
                     .presentationDetents([.medium])
             }
+        }
+    }
+
+    private var playerMoreMenu: some View {
+        Menu {
+            if let track = audio.currentTrack {
+                let liked = library.isLiked(track)
+                Button {
+                    library.toggleLike(track)
+                } label: {
+                    Label(liked ? "Remove from Liked" : "Like Song", systemImage: liked ? "star.fill" : "star")
+                }
+                if !track.isLocal {
+                    let downloaded = library.isDownloaded(track)
+                    Button {
+                        if downloaded { library.removeDownload(track) } else { library.downloadTrack(track) }
+                    } label: {
+                        Label(downloaded ? "Remove Download" : "Download Offline", systemImage: downloaded ? "trash" : "arrow.down.circle")
+                    }
+                }
+                Button { showPlaylistPicker = true } label: { Label("Add to Playlist", systemImage: "text.badge.plus") }
+            }
+            Button { showEQ = true } label: { Label("Equalizer & Sleep Timer", systemImage: "slider.horizontal.3") }
+            Button { showLyricsShare = true } label: { Label("Share Lyrics Card", systemImage: "square.and.arrow.up") }
+            Button { dismiss() } label: { Label("Minimize Player", systemImage: "chevron.down") }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundColor(.white.opacity(0.88))
+                .frame(width: 34, height: 34)
+                .background(Color.white.opacity(0.14))
+                .clipShape(Circle())
         }
     }
 

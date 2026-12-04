@@ -1238,14 +1238,21 @@ struct SearchTabView: View {
     let onOpenReplay: () -> Void
 
     @State private var query = ""
-    @State private var filter = "songs"
+    @State private var filter = "all"
     @State private var suggestions: [String] = []
     @State private var results: [VenomTrack] = []
     @State private var searching = false
     @State private var submitted = false
     @State private var searchTask: Task<Void, Never>?
 
-    private let filters = [("songs", "Songs"), ("albums", "Albums"), ("playlists", "Playlists")]
+    private let filters = [
+        ("all", "All"),
+        ("songs", "Songs"),
+        ("videos", "Videos"),
+        ("albums", "Albums"),
+        ("artists", "Artists"),
+        ("playlists", "Playlists"),
+    ]
     private let quickMoods: [(String, String, Color, Color)] = [
         ("Chill", "chill lofi beats", Color(red: 0.40, green: 0.52, blue: 0.72), Color(red: 0.16, green: 0.22, blue: 0.34)),
         ("Workout", "workout hip hop gym", Color(red: 0.80, green: 0.40, blue: 0.14), Color(red: 0.26, green: 0.12, blue: 0.04)),
@@ -1338,25 +1345,28 @@ struct SearchTabView: View {
     }
 
     private var filterPillRow: some View {
-        HStack(spacing: 6) {
-            ForEach(filters, id: \.0) { key, label in
-                let active = filter == key
-                Button {
-                    filter = key
-                    runSearch(immediate: true)
-                } label: {
-                    Text(label)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(active ? .black : .white.opacity(0.75))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                        .background(active ? Color.white : Color.clear)
-                        .clipShape(Capsule())
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(filters, id: \.0) { key, label in
+                    let active = filter == key
+                    Button {
+                        filter = key
+                        runSearch(immediate: true)
+                    } label: {
+                        Text(label)
+                            .font(.system(size: 13.5, weight: active ? .semibold : .medium))
+                            .foregroundColor(active ? .white : .white.opacity(0.68))
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 8)
+                            .background(active ? Color.white.opacity(0.16) : Color.clear)
+                            .clipShape(Capsule())
+                    }
                 }
             }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 4)
         }
-        .padding(3)
-        .background(Color.white.opacity(0.07))
+        .background(Color.white.opacity(0.05))
         .clipShape(Capsule())
         .padding(.horizontal, 16)
     }
@@ -1507,10 +1517,85 @@ struct SearchTabView: View {
     }
 
     private var submittedResultsScroll: some View {
-        ScrollView(showsIndicators: false) {
-            LazyVStack(spacing: 0) {
-                ForEach(Array(results.enumerated()), id: \.element.id) { idx, item in
-                    SearchCleanRow(item: item) {
+        let topItem = filter == "all" ? results.first : nil
+        let listItems = topItem != nil ? Array(results.dropFirst()) : results
+        return ScrollView(showsIndicators: false) {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                if let top = topItem {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Top result")
+                            .font(.system(size: 13.5, weight: .semibold))
+                            .foregroundColor(.white.opacity(0.78))
+
+                        HStack(spacing: 14) {
+                            ArtworkImage(url: top.coverURL, cornerRadius: 10)
+                                .frame(width: 72, height: 72)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(top.title)
+                                    .font(.system(size: 20, weight: .bold))
+                                    .foregroundColor(.white)
+                                    .lineLimit(2)
+                                Text(top.displayArtist)
+                                    .font(.system(size: 14))
+                                    .foregroundColor(VenomPalette.onSurfaceVariant)
+                                    .lineLimit(1)
+                            }
+                            Spacer()
+                            Image(systemName: "ellipsis")
+                                .rotationEffect(.degrees(90))
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundColor(.white.opacity(0.65))
+                                .frame(width: 30, height: 30)
+                        }
+
+                        HStack(spacing: 10) {
+                            Button {
+                                library.recordSearch(query)
+                                if top.isSong {
+                                    audio.play(track: top, inQueue: results.filter { $0.isSong })
+                                } else {
+                                    onOpenCollection(top)
+                                }
+                            } label: {
+                                Label("Play", systemImage: "play.fill")
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundColor(.white)
+                                    .padding(.horizontal, 22)
+                                    .padding(.vertical, 10)
+                                    .background(Color.white.opacity(0.09))
+                                    .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 0.8))
+                                    .clipShape(Capsule())
+                            }
+
+                            Button {
+                                audio.addToQueue(top)
+                            } label: {
+                                Label("Playlist", systemImage: "text.badge.plus")
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundColor(.white)
+                                    .padding(.horizontal, 20)
+                                    .padding(.vertical, 10)
+                                    .background(Color.white.opacity(0.05))
+                                    .overlay(Capsule().stroke(Color.white.opacity(0.16), lineWidth: 0.8))
+                                    .clipShape(Capsule())
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.top, 10)
+                    .padding(.bottom, 16)
+
+                    if !listItems.isEmpty {
+                        Text("Songs")
+                            .font(.system(size: 17, weight: .bold))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 18)
+                            .padding(.bottom, 6)
+                    }
+                }
+
+                ForEach(Array(listItems.enumerated()), id: \.element.id) { idx, item in
+                    SearchCleanRow(item: item, showMore: true) {
                         library.recordSearch(query)
                         if item.isSong {
                             audio.play(track: item, inQueue: results.filter { $0.isSong })
@@ -1518,7 +1603,7 @@ struct SearchTabView: View {
                             onOpenCollection(item)
                         }
                     }
-                    if idx < results.count - 1 {
+                    if idx < listItems.count - 1 {
                         Divider()
                             .background(Color.white.opacity(0.08))
                             .padding(.leading, 84)
@@ -1550,6 +1635,7 @@ struct SearchTabView: View {
 
 struct SearchCleanRow: View {
     let item: VenomTrack
+    var showMore: Bool = false
     let onTap: () -> Void
 
     var body: some View {
@@ -1568,7 +1654,13 @@ struct SearchCleanRow: View {
                         .lineLimit(1)
                 }
                 Spacer(minLength: 6)
-                if !item.isSong {
+                if showMore {
+                    Image(systemName: "ellipsis")
+                        .rotationEffect(.degrees(90))
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(.white.opacity(0.55))
+                        .frame(width: 28, height: 28)
+                } else if !item.isSong {
                     Image(systemName: "chevron.right")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundColor(VenomPalette.onSurfaceVariant)
