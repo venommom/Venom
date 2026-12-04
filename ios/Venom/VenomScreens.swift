@@ -595,6 +595,120 @@ struct CompactTopActionsPill: View {
     }
 }
 
+enum MoodPalette {
+    static func color(hex: String?) -> Color? {
+        guard var value = hex?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
+        if value.hasPrefix("#") { value.removeFirst() }
+        guard value.count == 6, let number = UInt32(value, radix: 16) else { return nil }
+        return Color(
+            red: Double((number >> 16) & 0xFF) / 255.0,
+            green: Double((number >> 8) & 0xFF) / 255.0,
+            blue: Double(number & 0xFF) / 255.0
+        )
+    }
+
+    static func fallback(_ title: String) -> Color {
+        let palette: [Color] = [
+            Color(red: 0xCC / 255.0, green: 0x6A / 255.0, blue: 0x55 / 255.0),
+            Color(red: 0xC0 / 255.0, green: 0x7A / 255.0, blue: 0x92 / 255.0),
+            Color(red: 0x9C / 255.0, green: 0x8A / 255.0, blue: 0xC0 / 255.0),
+            Color(red: 0x80 / 255.0, green: 0x90 / 255.0, blue: 0xC8 / 255.0),
+            Color(red: 0xD0 / 255.0, green: 0xA0 / 255.0, blue: 0x60 / 255.0),
+            Color(red: 0x6A / 255.0, green: 0x88 / 255.0, blue: 0xB0 / 255.0),
+            Color(red: 0x7A / 255.0, green: 0xAE / 255.0, blue: 0xD0 / 255.0),
+            Color(red: 0x86 / 255.0, green: 0xB8 / 255.0, blue: 0x90 / 255.0)
+        ]
+        let sum = title.unicodeScalars.reduce(0) { $0 + Int($1.value) }
+        return palette[sum % palette.count]
+    }
+
+    static func blend(_ base: Color, _ other: Color, _ amount: Double) -> Color {
+        var a: (CGFloat, CGFloat, CGFloat) = (0, 0, 0)
+        var b: (CGFloat, CGFloat, CGFloat) = (0, 0, 0)
+        var r: CGFloat = 0, g: CGFloat = 0, bl: CGFloat = 0, al: CGFloat = 0
+        UIColor(base).getRed(&r, green: &g, blue: &bl, alpha: &al)
+        a = (r, g, bl)
+        UIColor(other).getRed(&r, green: &g, blue: &bl, alpha: &al)
+        b = (r, g, bl)
+        let t = CGFloat(amount)
+        return Color(
+            red: Double(a.0 + (b.0 - a.0) * t),
+            green: Double(a.1 + (b.1 - a.1) * t),
+            blue: Double(a.2 + (b.2 - a.2) * t)
+        )
+    }
+}
+
+struct MoodSleeveCard: View {
+    let title: String
+    let thumb: URL?
+    let base: Color
+    var label: String? = nil
+    var titleSize: CGFloat = 16
+    var corner: CGFloat = 22
+
+    var body: some View {
+        GeometryReader { geo in
+            let stripe = MoodPalette.blend(base, .black, 0.08)
+            let shadow = MoodPalette.blend(base, .black, 0.55)
+            let highlight = MoodPalette.blend(base, .white, 0.32)
+            ZStack(alignment: .bottomLeading) {
+                LinearGradient(colors: [stripe, shadow], startPoint: .topLeading, endPoint: .bottomTrailing)
+
+                if let url = thumb {
+                    AsyncImage(url: url) { phase in
+                        if let image = phase.image {
+                            image.resizable().scaledToFill()
+                        } else {
+                            Color.clear
+                        }
+                    }
+                    .frame(width: geo.size.width * 0.72, height: geo.size.height)
+                    .clipped()
+                    .saturation(0)
+                    .contrast(1.15)
+                    .colorMultiply(highlight)
+                    .opacity(0.55)
+                    .mask(
+                        LinearGradient(
+                            stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.6)],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                }
+
+                LinearGradient(
+                    stops: [.init(color: .clear, location: 0.3), .init(color: .black.opacity(0.5), location: 1)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+
+                if let label {
+                    Text(label)
+                        .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                        .tracking(1.5)
+                        .foregroundColor(.white.opacity(0.78))
+                        .padding(.horizontal, 14)
+                        .padding(.top, 12)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                }
+
+                Text(title)
+                    .font(.system(size: titleSize, weight: .bold))
+                    .foregroundColor(.white)
+                    .lineLimit(2)
+                    .shadow(color: .black.opacity(0.35), radius: 6, y: 1)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 12)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+        }
+    }
+}
+
 struct ExploreTabView: View {
     @EnvironmentObject var audio: AudioEngine
     @EnvironmentObject var library: LibraryStore
@@ -664,7 +778,7 @@ struct ExploreTabView: View {
                         title: item.title,
                         query: item.title,
                         thumb: item.thumbnailURL,
-                        color: color(hex: item.stripeColor) ?? fallbackColor(item.title)
+                        color: MoodPalette.color(hex: item.stripeColor) ?? MoodPalette.fallback(item.title)
                     )
                 }
                 return items.isEmpty ? nil : (section.title, items)
@@ -723,9 +837,7 @@ struct ExploreTabView: View {
                 .padding(.top, 10)
                 .padding(.bottom, 14)
 
-                if library.session == nil {
-                    exploreSignInGate
-                } else if let active = activeTitle {
+                if let active = activeTitle {
                     VStack(alignment: .leading, spacing: 12) {
                         HStack {
                             Button { activeTitle = nil; tracks = [] } label: {
@@ -795,111 +907,7 @@ struct ExploreTabView: View {
     }
 
     private func moodTile(_ card: ExploreCard, label: String?, titleSize: CGFloat, corner: CGFloat) -> some View {
-        GeometryReader { geo in
-            let base = card.color
-            let stripe = blend(base, .black, 0.08)
-            let shadow = blend(base, .black, 0.55)
-            let highlight = blend(base, .white, 0.32)
-            ZStack(alignment: .bottomLeading) {
-                LinearGradient(colors: [stripe, shadow], startPoint: .topLeading, endPoint: .bottomTrailing)
-
-                if let url = card.thumb {
-                    AsyncImage(url: url) { phase in
-                        if let image = phase.image {
-                            image.resizable().scaledToFill()
-                        } else {
-                            Color.clear
-                        }
-                    }
-                    .frame(width: geo.size.width * 0.72, height: geo.size.height)
-                    .clipped()
-                    .saturation(0)
-                    .contrast(1.15)
-                    .colorMultiply(highlight)
-                    .opacity(0.55)
-                    .mask(
-                        LinearGradient(
-                            stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.6)],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
-                    )
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-                }
-
-                LinearGradient(
-                    stops: [.init(color: .clear, location: 0.3), .init(color: .black.opacity(0.5), location: 1)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-
-                if let label {
-                    Text(label)
-                        .font(.system(size: 10.5, weight: .medium, design: .monospaced))
-                        .tracking(1.5)
-                        .foregroundColor(.white.opacity(0.78))
-                        .padding(.horizontal, 14)
-                        .padding(.top, 12)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                }
-
-                Text(card.title)
-                    .font(.system(size: titleSize, weight: .bold))
-                    .foregroundColor(.white)
-                    .lineLimit(2)
-                    .shadow(color: .black.opacity(0.35), radius: 6, y: 1)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 12)
-            }
-            .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
-        }
-    }
-
-    private func blend(_ base: Color, _ other: Color, _ amount: Double) -> Color {
-        let a = components(base)
-        let b = components(other)
-        let t = CGFloat(amount)
-        return Color(
-            red: Double(a.0 + (b.0 - a.0) * t),
-            green: Double(a.1 + (b.1 - a.1) * t),
-            blue: Double(a.2 + (b.2 - a.2) * t)
-        )
-    }
-
-    private func components(_ color: Color) -> (CGFloat, CGFloat, CGFloat) {
-        var r: CGFloat = 0
-        var g: CGFloat = 0
-        var b: CGFloat = 0
-        var a: CGFloat = 0
-        UIColor(color).getRed(&r, green: &g, blue: &b, alpha: &a)
-        return (r, g, b)
-    }
-
-    private func fallbackColor(_ title: String) -> Color {
-        let palette: [Color] = [
-            Color(red: 0xCC / 255.0, green: 0x6A / 255.0, blue: 0x55 / 255.0),
-            Color(red: 0xC0 / 255.0, green: 0x7A / 255.0, blue: 0x92 / 255.0),
-            Color(red: 0x9C / 255.0, green: 0x8A / 255.0, blue: 0xC0 / 255.0),
-            Color(red: 0x80 / 255.0, green: 0x90 / 255.0, blue: 0xC8 / 255.0),
-            Color(red: 0xD0 / 255.0, green: 0xA0 / 255.0, blue: 0x60 / 255.0),
-            Color(red: 0x6A / 255.0, green: 0x88 / 255.0, blue: 0xB0 / 255.0),
-            Color(red: 0x7A / 255.0, green: 0xAE / 255.0, blue: 0xD0 / 255.0),
-            Color(red: 0x86 / 255.0, green: 0xB8 / 255.0, blue: 0x90 / 255.0)
-        ]
-        let sum = title.unicodeScalars.reduce(0) { $0 + Int($1.value) }
-        return palette[sum % palette.count]
-    }
-
-    private func color(hex: String?) -> Color? {
-        guard var value = hex?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
-        if value.hasPrefix("#") { value.removeFirst() }
-        guard value.count == 6, let number = UInt32(value, radix: 16) else { return nil }
-        return Color(
-            red: Double((number >> 16) & 0xFF) / 255.0,
-            green: Double((number >> 8) & 0xFF) / 255.0,
-            blue: Double(number & 0xFF) / 255.0
-        )
+        MoodSleeveCard(title: card.title, thumb: card.thumb, base: card.color, label: label, titleSize: titleSize, corner: corner)
     }
 
     private func loadMoods() async {
@@ -1252,6 +1260,7 @@ struct LibraryTabView: View {
                 if let sec = activeSection {
                     sectionDetailView(sec)
                 } else {
+                    if library.session != nil {
                     VenomPassCardView(
                         name: holderName,
                         theme: library.theme,
@@ -1262,10 +1271,6 @@ struct LibraryTabView: View {
                         }
                     )
                     .padding(.horizontal, 18)
-
-                    if library.session == nil {
-                        librarySignInGate
-                    }
 
                     VStack(alignment: .leading, spacing: 14) {
                         HStack(alignment: .center) {
@@ -1338,6 +1343,7 @@ struct LibraryTabView: View {
                         }
                     }
                     .padding(.horizontal, 18)
+                    }
 
                     Button { showSpotify = true } label: {
                         HStack(spacing: 12) {
@@ -1382,6 +1388,10 @@ struct LibraryTabView: View {
                         collaborativeSection
                     }
                     playlistsSection
+
+                    if library.session == nil {
+                        librarySignInMessage
+                    }
                 }
             }
             .padding(.bottom, audio.currentTrack == nil ? 96 : 168)
@@ -1414,43 +1424,32 @@ struct LibraryTabView: View {
         }
     }
 
-    private var librarySignInGate: some View {
-        Button { showAccount = true } label: {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("VENOM ACCOUNT")
-                    .font(.system(size: 10, weight: .medium, design: .monospaced))
-                    .tracking(1.4)
-                    .foregroundColor(.white.opacity(0.55))
-                Text("Sign in to sync your library")
-                    .font(.system(size: 19, weight: .heavy))
-                    .foregroundColor(.white)
-                Text("Playlists, likes and history stay on every device. Local files keep working offline.")
-                    .font(.system(size: 12.5))
-                    .foregroundColor(.white.opacity(0.7))
-                    .fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 4) {
-                    Text("Sign in")
-                        .font(.system(size: 13.5, weight: .bold))
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 11, weight: .bold))
-                }
-                .foregroundColor(.white)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .background(library.theme.color)
-                .clipShape(Capsule())
+    private var librarySignInMessage: some View {
+        VStack(spacing: 16) {
+            if library.theme == .space {
+                Image(systemName: "circle.dashed")
+                    .font(.system(size: 44, weight: .light))
+                    .foregroundColor(library.theme.accent2)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(18)
-            .background(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.95))
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .stroke(Color.white.opacity(0.07), lineWidth: 0.7)
-            )
-            .padding(.horizontal, 18)
+            Text("Sign in to your Google account to see your liked songs, playlists, and YouTube Music history.")
+                .font(.system(size: 16))
+                .foregroundColor(VenomPalette.onSurfaceVariant)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            Button { showAccount = true } label: {
+                Text("Sign in")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundColor(.black)
+                    .padding(.horizontal, 30)
+                    .frame(height: 44)
+                    .background(library.theme.color)
+                    .clipShape(Capsule())
+            }
+            .buttonStyle(PressScaleButtonStyle())
         }
-        .buttonStyle(PressScaleButtonStyle())
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 48)
     }
 
     private var collaborativeSection: some View {
@@ -1693,6 +1692,7 @@ struct SearchTabView: View {
     @State private var submitted = false
     @State private var searchTask: Task<Void, Never>?
     @State private var programmaticQuery = false
+    @State private var browseCategories: [MoodCategory] = []
 
     private struct ResultSection: Identifiable {
         let id: String
@@ -1716,6 +1716,34 @@ struct SearchTabView: View {
         ("Hip-Hop", "rap trap hits 2026", Color(red: 0.82, green: 0.18, blue: 0.34), Color(red: 0.28, green: 0.05, blue: 0.12)),
         ("Pop", "global pop hits 2026", Color(red: 0.14, green: 0.64, blue: 0.54), Color(red: 0.05, green: 0.22, blue: 0.20)),
     ]
+
+    private struct BrowseItem: Identifiable {
+        let id: String
+        let title: String
+        let thumb: URL?
+        let color: Color
+    }
+
+    private var browseItems: [BrowseItem] {
+        if !browseCategories.isEmpty {
+            return browseCategories.map {
+                BrowseItem(
+                    id: $0.id,
+                    title: $0.title,
+                    thumb: $0.thumbnailURL,
+                    color: MoodPalette.color(hex: $0.stripeColor) ?? MoodPalette.fallback($0.title)
+                )
+            }
+        }
+        return quickMoods.map { BrowseItem(id: $0.0, title: $0.0, thumb: nil, color: $0.2) }
+    }
+
+    private func loadBrowseCategories() async {
+        guard browseCategories.isEmpty else { return }
+        let sections = (try? await VenomAPI.shared.fetchMoods()) ?? []
+        let flat = sections.flatMap { $0.items }
+        if !flat.isEmpty { browseCategories = flat }
+    }
 
     private var trimmedQuery: String {
         query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1787,6 +1815,7 @@ struct SearchTabView: View {
             }
         }
         .padding(.top, 8)
+        .task { await loadBrowseCategories() }
         .onChange(of: query) { newVal in
             if programmaticQuery {
                 programmaticQuery = false
@@ -1998,27 +2027,16 @@ struct SearchTabView: View {
                         .padding(.horizontal, 18)
 
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                        ForEach(quickMoods, id: \.0) { item in
+                        ForEach(browseItems) { item in
                             Button {
                                 programmaticQuery = true
                                 source = 0
-                                query = item.1
+                                query = item.title
                                 submitted = true
-                                searchFor(item.1)
+                                searchFor(item.title)
                             } label: {
-                                ZStack(alignment: .bottomLeading) {
-                                    LinearGradient(colors: [item.2, item.3], startPoint: .topLeading, endPoint: .bottomTrailing)
-                                    LinearGradient(colors: [.clear, Color.black.opacity(0.5)], startPoint: .center, endPoint: .bottom)
-                                    Text(item.0)
-                                        .font(.system(size: 15, weight: .bold))
-                                        .foregroundColor(.white)
-                                        .lineLimit(2)
-                                        .shadow(color: .black.opacity(0.35), radius: 6, y: 1)
-                                        .padding(.horizontal, 14)
-                                        .padding(.vertical, 12)
-                                }
-                                .aspectRatio(1.72, contentMode: .fit)
-                                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                                MoodSleeveCard(title: item.title, thumb: item.thumb, base: item.color, titleSize: 15, corner: 16)
+                                    .aspectRatio(1.72, contentMode: .fit)
                             }
                             .buttonStyle(PressScaleButtonStyle())
                         }
