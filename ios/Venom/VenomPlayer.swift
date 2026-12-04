@@ -1024,7 +1024,7 @@ struct SettingsSheet: View {
 
                     VStack(spacing: 6) {
                         VenomMarkView(style: library.iconStyle, themeColor: library.theme.color, size: 34)
-                        Text("Venom 2.1.83")
+                        Text("Venom 2.1.84")
                             .font(.system(size: 12.5, weight: .medium))
                             .foregroundColor(VenomPalette.onSurfaceVariant)
                     }

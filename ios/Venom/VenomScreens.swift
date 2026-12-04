@@ -982,7 +982,7 @@ struct RadioTabView: View {
                             .tracking(1.6)
                             .foregroundColor(.white.opacity(0.55))
                         Text("Radio")
-                            .font(.system(size: 34, weight: .bold))
+                            .font(AType.displayLarge)
                             .tracking(-0.5)
                             .foregroundColor(.white)
                     }
@@ -1001,75 +1001,58 @@ struct RadioTabView: View {
                     radioSignIn
                 } else {
                 ForEach(mixSections) { sec in
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text(sec.title)
-                            .font(.system(size: 19, weight: .bold))
-                            .foregroundColor(.white)
-                            .padding(.horizontal, AMetric.gutter)
-                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                            ForEach(sec.items.prefix(8)) { item in
-                                Button {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ASectionHeader(title: sec.title)
+                        AShelfScroll {
+                            ForEach(sec.items.prefix(10)) { item in
+                                AShelfCard(title: item.title, subtitle: item.displayArtist, thumb: item.coverURL) {
                                     audio.play(track: item, inQueue: sec.items)
-                                } label: {
-                                    ZStack(alignment: .bottomLeading) {
-                                        ArtworkImage(url: item.coverURL, cornerRadius: 22)
-                                            .aspectRatio(1, contentMode: .fill)
-                                        LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
-                                        Text(item.title)
-                                            .font(.system(size: 13.5, weight: .bold))
-                                            .foregroundColor(.white)
-                                            .lineLimit(2)
-                                            .multilineTextAlignment(.leading)
-                                            .padding(10)
-                                    }
-                                    .aspectRatio(1, contentMode: .fit)
-                                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                                 }
-                                .buttonStyle(PressScaleButtonStyle())
                             }
                         }
-                        .padding(.horizontal, AMetric.gutter)
                     }
+                    .padding(.bottom, 18)
                 }
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                     ForEach(stations) { st in
                         Button {
                             Task { await startStation(st) }
                         } label: {
                             ZStack(alignment: .bottomLeading) {
                                 LinearGradient(colors: st.colors, startPoint: .topLeading, endPoint: .bottomTrailing)
-                                VStack(alignment: .leading, spacing: 6) {
-                                    HStack {
-                                        Image(systemName: st.icon)
-                                            .font(.system(size: 20, weight: .bold))
-                                            .foregroundColor(.white)
-                                        Spacer()
-                                        if loadingId == st.id {
-                                            ProgressView().tint(.white)
-                                        } else {
-                                            Image(systemName: "play.circle.fill")
-                                                .font(.system(size: 24))
-                                                .foregroundColor(.white.opacity(0.9))
-                                        }
-                                    }
+                                Color.black.opacity(0.18)
+                                VStack(spacing: 6) {
                                     Spacer()
-                                    Text(st.title)
-                                        .font(.system(size: 16, weight: .bold))
+                                    Image(systemName: st.icon)
+                                        .font(.system(size: 24, weight: .semibold))
                                         .foregroundColor(.white)
-                                        .lineLimit(1)
-                                    Text(st.subtitle)
-                                        .font(.system(size: 12))
-                                        .foregroundColor(.white.opacity(0.8))
-                                        .lineLimit(1)
+                                    Spacer()
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(st.title)
+                                            .font(AType.titleMedium)
+                                            .foregroundColor(.white)
+                                            .lineLimit(1)
+                                        Text(st.subtitle)
+                                            .font(AType.bodySmall)
+                                            .foregroundColor(.white.opacity(0.8))
+                                            .lineLimit(1)
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                                 }
-                                .padding(14)
+                                .padding(12)
+                                if loadingId == st.id {
+                                    ProgressView().tint(.white)
+                                }
                             }
-                            .frame(height: 132)
-                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .aspectRatio(1, contentMode: .fit)
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
+                        .buttonStyle(PressScaleButtonStyle())
                     }
                 }
                 .padding(.horizontal, AMetric.gutter)
+                .padding(.bottom, 26)
                 }
             }
             .padding(.bottom, audio.currentTrack == nil ? 96 : 168)
