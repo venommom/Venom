@@ -185,7 +185,7 @@ struct ScreenHeader: View {
                 }
             }
         }
-        .padding(.horizontal, 18)
+        .padding(.horizontal, AMetric.gutter)
         .padding(.top, 8)
     }
 }
@@ -309,7 +309,7 @@ struct HomeTabView: View {
                     }
                     .padding(.top, 6)
                 }
-                .padding(.horizontal, 18)
+                .padding(.horizontal, AMetric.gutter)
                 .padding(.top, 8)
                 .padding(.bottom, 128)
 
@@ -322,35 +322,7 @@ struct HomeTabView: View {
                 }
 
                 if !library.history.isEmpty {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Recently Played")
-                            .font(.system(size: 20, weight: .bold))
-                            .foregroundColor(.white)
-                            .padding(.horizontal, 18)
-
-                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                            ForEach(Array(library.history.prefix(6))) { item in
-                                Button {
-                                    audio.play(track: item, inQueue: library.history)
-                                } label: {
-                                    HStack(spacing: 10) {
-                                        ArtworkImage(url: item.coverURL, cornerRadius: 8)
-                                            .frame(width: 48, height: 48)
-                                        Text(item.title)
-                                            .font(.system(size: 13, weight: .semibold))
-                                            .foregroundColor(.white)
-                                            .lineLimit(2)
-                                            .multilineTextAlignment(.leading)
-                                        Spacer(minLength: 4)
-                                    }
-                                    .padding(6)
-                                    .background(VenomPalette.surfaceVariant)
-                                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                                }
-                            }
-                        }
-                        .padding(.horizontal, 18)
-                    }
+                    recentShelfView
                 }
 
                 if loading && sections.isEmpty {
@@ -390,11 +362,11 @@ struct HomeTabView: View {
         Button(action: onOpenSettings) {
             VStack(alignment: .leading, spacing: 0) {
                 Text("VENOM × YOUTUBE MUSIC")
-                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .font(.system(size: 10.5, weight: .medium, design: .monospaced))
                     .tracking(1.4)
                     .foregroundColor(.white.opacity(0.55))
                 Text("Sign in to YouTube Music")
-                    .font(.system(size: 21, weight: .heavy))
+                    .font(.system(size: 22, weight: .heavy))
                     .foregroundColor(.white)
                     .padding(.top, 6)
                 HStack(spacing: 8) {
@@ -435,7 +407,7 @@ struct HomeTabView: View {
             )
         }
         .buttonStyle(PressScaleButtonStyle())
-        .padding(.horizontal, 18)
+        .padding(.horizontal, AMetric.gutter)
     }
 
     private var topPickItems: [VenomTrack] {
@@ -449,83 +421,77 @@ struct HomeTabView: View {
         return Array(out.prefix(10))
     }
 
-    private var topPicksCarousel: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Top Picks for You")
-                        .font(.system(size: 21, weight: .bold))
-                        .tracking(-0.2)
-                        .foregroundColor(.white)
-                    Text("FROM YOUR VENOM CHARTS")
-                        .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                        .tracking(1.2)
-                        .foregroundColor(VenomPalette.onSurfaceVariant)
-                }
-                Spacer()
-                Text(String(format: "%02d", topPickItems.count))
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
-                    .foregroundColor(VenomPalette.onSurfaceVariant)
-            }
-            .padding(.horizontal, 18)
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 14) {
-                    ForEach(topPickItems) { item in
-                        Button {
-                            audio.play(track: item, inQueue: topPickItems)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 8) {
-                                ArtworkImage(url: item.coverURL, cornerRadius: 16)
-                                    .frame(width: 158, height: 158)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                            .stroke(Color.white.opacity(0.08), lineWidth: 0.6)
-                                    )
-                                Text(item.title)
-                                    .font(.system(size: 14.5, weight: .semibold))
-                                    .foregroundColor(.white)
-                                    .lineLimit(1)
-                                Text(item.displayArtist)
-                                    .font(.system(size: 12.5))
-                                    .foregroundColor(VenomPalette.onSurfaceVariant)
-                                    .lineLimit(1)
+    private var recentShelfView: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ASectionHeader(title: "Recents", subtitle: "Recently played")
+            GeometryReader { geo in
+                let columnWidth = min(geo.size.width * 0.88, 400)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: 12) {
+                        ForEach(Array(library.history.prefix(24).chunked(4).enumerated()), id: \.offset) { _, column in
+                            VStack(spacing: 0) {
+                                ForEach(column) { item in
+                                    recentRow(item, queue: library.history)
+                                }
+                                Spacer(minLength: 0)
                             }
-                            .frame(width: 158, alignment: .leading)
+                            .frame(width: columnWidth)
                         }
-                        .buttonStyle(PressScaleButtonStyle())
+                    }
+                    .padding(.horizontal, AMetric.gutter)
+                }
+            }
+            .frame(height: 224)
+        }
+        .padding(.bottom, 26)
+    }
+
+    private func recentRow(_ item: VenomTrack, queue: [VenomTrack]) -> some View {
+        Button {
+            audio.play(track: item, inQueue: queue)
+        } label: {
+            HStack(spacing: 12) {
+                ArtworkImage(url: item.coverURL, cornerRadius: 7)
+                    .frame(width: 48, height: 48)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(item.title)
+                        .font(AType.titleMedium)
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                    Text(item.displayArtist)
+                        .font(AType.bodyMedium)
+                        .foregroundColor(VenomPalette.onSurfaceVariant)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var topPicksCarousel: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ASectionHeader(title: "Top Picks for You", subtitle: "FROM YOUR VENOM CHARTS")
+            AShelfScroll {
+                ForEach(topPickItems) { item in
+                    AShelfCard(title: item.title, subtitle: item.displayArtist, thumb: item.coverURL) {
+                        audio.play(track: item, inQueue: topPickItems)
                     }
                 }
-                .padding(.horizontal, 18)
             }
         }
+        .padding(.bottom, 26)
     }
 
     private func homeShelfView(_ section: HomeSection) -> some View {
         let isVideo = section.title.localizedCaseInsensitiveContains("video")
-        let inferredSubtitle: String? = {
-            if let s = section.subtitle, !s.isEmpty { return s }
-            if section.title.localizedCaseInsensitiveContains("this year") { return "THE HITS OF 2026" }
-            return nil
-        }()
-        return VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(section.title)
-                    .font(.system(size: 21, weight: .bold))
-                    .tracking(-0.2)
-                    .foregroundColor(.white)
-                if let sub = inferredSubtitle {
-                    Text(sub.uppercased())
-                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                        .tracking(1.0)
-                        .foregroundColor(VenomPalette.onSurfaceVariant)
-                }
-            }
-            .padding(.horizontal, 18)
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 14) {
-                    ForEach(section.items) { item in
+        return VStack(alignment: .leading, spacing: 0) {
+            ASectionHeader(title: section.title, subtitle: section.subtitle ?? "")
+            AShelfScroll {
+                ForEach(section.items) { item in
+                    if isVideo {
                         Button {
                             if item.isSong {
                                 audio.play(track: item, inQueue: section.items.filter { $0.isSong })
@@ -533,25 +499,35 @@ struct HomeTabView: View {
                                 onOpenCollection(item)
                             }
                         } label: {
-                            VStack(alignment: .leading, spacing: 7) {
+                            VStack(alignment: .leading, spacing: 0) {
                                 ArtworkImage(url: item.coverURL, cornerRadius: 12)
-                                    .frame(width: isVideo ? 248 : 152, height: isVideo ? 140 : 152)
+                                    .frame(width: 248, height: 140)
                                 Text(item.title)
-                                    .font(.system(size: 14.5, weight: .semibold))
+                                    .font(AType.titleMedium)
                                     .foregroundColor(.white)
                                     .lineLimit(1)
+                                    .padding(.top, 10)
                                 Text(item.displayArtist)
-                                    .font(.system(size: 12.5))
+                                    .font(AType.bodyMedium)
                                     .foregroundColor(VenomPalette.onSurfaceVariant)
                                     .lineLimit(1)
                             }
-                            .frame(width: isVideo ? 248 : 152, alignment: .leading)
+                            .frame(width: 248, alignment: .leading)
+                        }
+                        .buttonStyle(PressScaleButtonStyle())
+                    } else {
+                        AShelfCard(title: item.title, subtitle: item.displayArtist, thumb: item.coverURL) {
+                            if item.isSong {
+                                audio.play(track: item, inQueue: section.items.filter { $0.isSong })
+                            } else {
+                                onOpenCollection(item)
+                            }
                         }
                     }
                 }
-                .padding(.horizontal, 18)
             }
         }
+        .padding(.bottom, 26)
     }
 
     private func loadHome() async {
@@ -833,7 +809,7 @@ struct ExploreTabView: View {
                         onOpenSettings: onOpenSettings
                     )
                 }
-                .padding(.horizontal, 18)
+                .padding(.horizontal, AMetric.gutter)
                 .padding(.top, 10)
                 .padding(.bottom, 14)
 
@@ -848,7 +824,7 @@ struct ExploreTabView: View {
                             Spacer()
                             Text(active).font(.system(size: 17, weight: .bold)).foregroundColor(.white)
                         }
-                        .padding(.horizontal, 18)
+                        .padding(.horizontal, AMetric.gutter)
 
                         if loading {
                             ProgressView().tint(library.theme.color).frame(maxWidth: .infinity).padding(.vertical, 50)
@@ -868,7 +844,7 @@ struct ExploreTabView: View {
                     if let featured {
                         moodTile(featured, label: "FEATURED", titleSize: 30, corner: 26)
                             .aspectRatio(2.1, contentMode: .fit)
-                            .padding(.horizontal, 18)
+                            .padding(.horizontal, AMetric.gutter)
                             .padding(.bottom, 18)
                             .onTapGesture { openMood(title: featured.title, query: featured.query) }
                     }
@@ -884,7 +860,7 @@ struct ExploreTabView: View {
                                 .tracking(1.5)
                                 .foregroundColor(VenomPalette.onSurfaceVariant)
                         }
-                        .padding(.horizontal, 18)
+                        .padding(.horizontal, AMetric.gutter)
                         .padding(.top, 10)
                         .padding(.bottom, 12)
 
@@ -895,7 +871,7 @@ struct ExploreTabView: View {
                                     .onTapGesture { openMood(title: entry.card.title, query: entry.card.query) }
                             }
                         }
-                        .padding(.horizontal, 18)
+                        .padding(.horizontal, AMetric.gutter)
                         .padding(.bottom, 12)
                     }
                 }
@@ -930,7 +906,7 @@ struct ExploreTabView: View {
         Button(action: onOpenSettings) {
             VStack(alignment: .leading, spacing: 0) {
                 Text("VENOM × YOUTUBE MUSIC")
-                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .font(.system(size: 10.5, weight: .medium, design: .monospaced))
                     .tracking(1.4)
                     .foregroundColor(.white.opacity(0.55))
                 Text("Sign in to browse moods & genres")
@@ -944,7 +920,7 @@ struct ExploreTabView: View {
                         .font(.system(size: 15, weight: .bold))
                 }
                 .foregroundColor(.black)
-                .padding(.horizontal, 18)
+                .padding(.horizontal, AMetric.gutter)
                 .padding(.vertical, 10)
                 .background(Color.white)
                 .clipShape(Capsule())
@@ -973,7 +949,7 @@ struct ExploreTabView: View {
                 RoundedRectangle(cornerRadius: 22, style: .continuous)
                     .stroke(Color.white.opacity(0.10), lineWidth: 0.7)
             )
-            .padding(.horizontal, 18)
+            .padding(.horizontal, AMetric.gutter)
         }
         .buttonStyle(PressScaleButtonStyle())
     }
@@ -1018,7 +994,7 @@ struct RadioTabView: View {
                         onOpenSettings: onOpenSettings
                     )
                 }
-                .padding(.horizontal, 18)
+                .padding(.horizontal, AMetric.gutter)
                 .padding(.top, 10)
 
                 if library.session == nil {
@@ -1029,7 +1005,7 @@ struct RadioTabView: View {
                         Text(sec.title)
                             .font(.system(size: 19, weight: .bold))
                             .foregroundColor(.white)
-                            .padding(.horizontal, 18)
+                            .padding(.horizontal, AMetric.gutter)
                         LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                             ForEach(sec.items.prefix(8)) { item in
                                 Button {
@@ -1052,7 +1028,7 @@ struct RadioTabView: View {
                                 .buttonStyle(PressScaleButtonStyle())
                             }
                         }
-                        .padding(.horizontal, 18)
+                        .padding(.horizontal, AMetric.gutter)
                     }
                 }
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
@@ -1093,7 +1069,7 @@ struct RadioTabView: View {
                         }
                     }
                 }
-                .padding(.horizontal, 18)
+                .padding(.horizontal, AMetric.gutter)
                 }
             }
             .padding(.bottom, audio.currentTrack == nil ? 96 : 168)
@@ -1105,11 +1081,11 @@ struct RadioTabView: View {
         Button(action: onOpenSettings) {
             VStack(alignment: .leading, spacing: 0) {
                 Text("VENOM × YOUTUBE MUSIC")
-                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .font(.system(size: 10.5, weight: .medium, design: .monospaced))
                     .tracking(1.4)
                     .foregroundColor(.white.opacity(0.55))
                 Text("Sign in to YouTube Music")
-                    .font(.system(size: 21, weight: .heavy))
+                    .font(.system(size: 22, weight: .heavy))
                     .foregroundColor(.white)
                     .padding(.top, 6)
                 HStack(spacing: 8) {
@@ -1148,7 +1124,7 @@ struct RadioTabView: View {
                 RoundedRectangle(cornerRadius: 22, style: .continuous)
                     .stroke(Color.white.opacity(0.10), lineWidth: 0.7)
             )
-            .padding(.horizontal, 18)
+            .padding(.horizontal, AMetric.gutter)
         }
         .buttonStyle(PressScaleButtonStyle())
     }
@@ -1229,7 +1205,7 @@ struct LibraryTabView: View {
                     .padding(.vertical, 4)
                     .liquidGlass(enabled: library.liquidGlass, cornerRadius: 22, tint: library.theme.color)
                 }
-                .padding(.horizontal, 18)
+                .padding(.horizontal, AMetric.gutter)
                 .padding(.top, 6)
 
                 HStack {
@@ -1255,7 +1231,7 @@ struct LibraryTabView: View {
                             .overlay(Capsule().stroke(Color.white.opacity(0.08), lineWidth: 0.7))
                     }
                 }
-                .padding(.horizontal, 18)
+                .padding(.horizontal, AMetric.gutter)
 
                 if let sec = activeSection {
                     sectionDetailView(sec)
@@ -1270,7 +1246,7 @@ struct LibraryTabView: View {
                             showRenamePass = true
                         }
                     )
-                    .padding(.horizontal, 18)
+                    .padding(.horizontal, AMetric.gutter)
 
                     VStack(alignment: .leading, spacing: 14) {
                         HStack(alignment: .center) {
@@ -1315,7 +1291,7 @@ struct LibraryTabView: View {
                     .background(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.95))
                     .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Color.white.opacity(0.06), lineWidth: 0.7))
-                    .padding(.horizontal, 18)
+                    .padding(.horizontal, AMetric.gutter)
 
                     HStack(spacing: 10) {
                         Image(systemName: "magnifyingglass").foregroundColor(VenomPalette.onSurfaceVariant)
@@ -1326,7 +1302,7 @@ struct LibraryTabView: View {
                     .background(Color(red: 0.09, green: 0.10, blue: 0.13))
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.06), lineWidth: 0.7))
-                    .padding(.horizontal, 18)
+                    .padding(.horizontal, AMetric.gutter)
 
                     }
 
@@ -1517,7 +1493,7 @@ struct LibraryTabView: View {
                     }
                 }
             }
-            .padding(.horizontal, 18)
+            .padding(.horizontal, AMetric.gutter)
 
             if items.isEmpty {
                 Text("No tracks here yet.").font(.system(size: 14.5)).foregroundColor(VenomPalette.onSurfaceVariant).frame(maxWidth: .infinity).padding(.vertical, 50)
@@ -1825,7 +1801,7 @@ struct SearchTabView: View {
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundColor(library.theme.color)
                         }
-                        .padding(.horizontal, 18)
+                        .padding(.horizontal, AMetric.gutter)
                         .padding(.top, 6)
 
                         ForEach(library.searchHistory, id: \.self) { term in
@@ -1861,7 +1837,7 @@ struct SearchTabView: View {
                                 }
                                 .buttonStyle(.plain)
                             }
-                            .padding(.horizontal, 18)
+                            .padding(.horizontal, AMetric.gutter)
                             .padding(.vertical, 7)
                         }
                     }
@@ -1874,7 +1850,7 @@ struct SearchTabView: View {
                             .font(.system(size: 15))
                             .foregroundColor(VenomPalette.onSurfaceVariant)
                     }
-                    .padding(.horizontal, 18)
+                    .padding(.horizontal, AMetric.gutter)
                     .padding(.top, 14)
                 }
 
@@ -1882,7 +1858,7 @@ struct SearchTabView: View {
                     Text("Browse categories")
                         .font(.system(size: 20, weight: .bold))
                         .foregroundColor(.white)
-                        .padding(.horizontal, 18)
+                        .padding(.horizontal, AMetric.gutter)
 
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                         ForEach(browseItems) { item in
@@ -1899,7 +1875,7 @@ struct SearchTabView: View {
                             .buttonStyle(PressScaleButtonStyle())
                         }
                     }
-                    .padding(.horizontal, 18)
+                    .padding(.horizontal, AMetric.gutter)
                 }
             }
             .padding(.bottom, audio.currentTrack == nil ? 96 : 168)
@@ -1923,7 +1899,7 @@ struct SearchTabView: View {
                     }
                     Spacer(minLength: 0)
                 }
-                .padding(.horizontal, 18)
+                .padding(.horizontal, AMetric.gutter)
             }
         }
         .modifier(ShimmerPulse())
@@ -1960,7 +1936,7 @@ struct SearchTabView: View {
                             .font(.system(size: 14))
                             .foregroundColor(VenomPalette.onSurfaceVariant)
                     }
-                    .padding(.horizontal, 18)
+                    .padding(.horizontal, AMetric.gutter)
                     .padding(.top, 18)
                 } else {
                     ForEach(Array(matches.enumerated()), id: \.element.id) { idx, item in
@@ -2019,14 +1995,14 @@ struct SearchTabView: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    .padding(.horizontal, 18)
+                    .padding(.horizontal, AMetric.gutter)
                     .padding(.vertical, 7)
                 }
 
                 if !suggestions.isEmpty && !results.isEmpty {
                     Divider()
                         .background(Color.white.opacity(0.10))
-                        .padding(.horizontal, 18)
+                        .padding(.horizontal, AMetric.gutter)
                         .padding(.vertical, 6)
                 }
 
@@ -2110,7 +2086,7 @@ struct SearchTabView: View {
                             .buttonStyle(.plain)
                         }
                     }
-                    .padding(.horizontal, 18)
+                    .padding(.horizontal, AMetric.gutter)
                     .padding(.top, 10)
                     .padding(.bottom, 10)
                 }
@@ -2119,7 +2095,7 @@ struct SearchTabView: View {
                     Text(section.id)
                         .font(.system(size: 17, weight: .bold))
                         .foregroundColor(.white)
-                        .padding(.horizontal, 18)
+                        .padding(.horizontal, AMetric.gutter)
                         .padding(.top, 14)
                         .padding(.bottom, 6)
 
@@ -2237,7 +2213,7 @@ struct SearchCleanRow: View {
                         .foregroundColor(VenomPalette.onSurfaceVariant)
                 }
             }
-            .padding(.horizontal, 18)
+            .padding(.horizontal, AMetric.gutter)
             .padding(.vertical, 7)
             .contentShape(Rectangle())
         }
